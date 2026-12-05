@@ -387,9 +387,16 @@ class Dummy {
   constructor(..._args: any[]) {}
 }
 export class ItemView extends Component {
+  app: any;
+  containerEl: HTMLElement;
+  contentEl: HTMLElement;
   constructor(public leaf: any) {
     super();
+    this.app = leaf.app;
+    this.containerEl = document.createElement("div");
+    this.contentEl = this.containerEl.appendChild(document.createElement("div"));
   }
+  async onOpen(): Promise<void> {}
 }
 export class MarkdownView extends Dummy {}
 export class WorkspaceLeaf extends Dummy {}
