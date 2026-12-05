@@ -10,6 +10,9 @@ export interface NoteRecord {
   frontmatter?: Record<string, unknown>;
 }
 
+/** Drapeau de note : afficher aussi la note à la racine de l'explorateur, en plus de sous ses parents. */
+export const SHOW_AT_ROOT = "ShowAtRoot";
+
 /** Graphe de parenté du coffre. Lecture seule : aucun fichier n'est modifié. */
 export class Hierarchy {
   /** Parents résolus (distincts, sans la note elle-même), dans l'ordre du frontmatter. */
@@ -94,10 +97,12 @@ export function buildHierarchy(
   }
   for (const list of h.children.values()) list.sort(compare);
 
-  // Racines : notes sans parent résolu. Les notes qu'on n'atteint pas depuis une racine
-  // (cycle sans point d'entrée) deviennent racines pour rester accessibles.
+  // Racines : notes sans parent résolu, puis notes marquées ShowAtRoot (qui restent aussi
+  // sous leurs parents). Les notes qu'on n'atteint pas depuis une racine (cycle sans point
+  // d'entrée) deviennent racines pour rester accessibles.
   const sorted = [...paths].sort(compare);
-  const roots = sorted.filter((p) => h.parentsOf(p).length === 0);
+  const flagged = new Set(records.filter((r) => r.frontmatter?.[SHOW_AT_ROOT] === true).map((r) => r.path));
+  const roots = sorted.filter((p) => h.parentsOf(p).length === 0 || flagged.has(p));
   const reached = new Set<string>();
   const walk = (start: string) => {
     const stack = [start];

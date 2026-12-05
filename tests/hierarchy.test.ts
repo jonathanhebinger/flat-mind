@@ -58,6 +58,22 @@ describe("TASK-2 lecture de Parents", () => {
     expect(notes.resolve("[[Inexistant]]", "x.md")).toBeNull();
   });
 
+  it("ShowAtRoot affiche aussi la note à la racine sans retirer ses parents", () => {
+    const h = seededApp(FIXTURE).parents.build();
+    expect(h.roots).toContain("Personnes · 4.md");
+    expect(h.roots).toContain("Concepts · V.md");
+    expect(h.parentsOf("Personnes · 4.md")).toEqual(["Types · 9.md"]);
+    expect(h.childrenOf("Types · 9.md")).toContain("Personnes · 4.md");
+    // Seule la valeur booléenne true compte.
+    const other = seededApp({ "X · 1.md": `---
+Parents:
+  - "[[Y · 2]]"
+ShowAtRoot: "oui"
+---
+`, "Y · 2.md": "" }).parents.build();
+    expect(other.roots).toEqual(["Y · 2.md"]);
+  });
+
   it.skipIf(!hasRealVault)("lit le coffre réel sans erreur ni écriture", () => {
     const { app, parents } = seededApp(loadVault(REAL_VAULT));
     let writes = 0;

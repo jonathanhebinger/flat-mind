@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-05T10:57:00Z'
-updated_date: '2026-12-05T11:57:00Z'
+updated_date: '2026-12-05T12:05:00Z'
 labels:
   - explorateur
 milestone: m-0
@@ -50,6 +50,8 @@ Constat pour TASK-17 : deux notes pointent vers [[Philippe Silberzahn · 42]] al
 Réglages : HiddenInTree masque les notes système, ShowAtRoot les affiche aussi à la racine (désactivables).
 
 Mise à jour (Parents seul) : HiddenInTree et ShowAtRoot ne sont plus lus ; les racines sont exactement les notes sans parent résolu (plus les points d'entrée de cycles). Les notes système du coffre apparaissent donc sous System tant que TASK-17 ne les a pas reprises.
+
+Retour utilisateur : tout se retrouvait sous System. ShowAtRoot: true est de nouveau lu : la note apparaît aussi à la racine, en restant sous ses parents (Parents reste la seule source de parenté). HiddenInTree n'est toujours pas lu. Tests : hierarchy.test.ts et explorer-view.test.ts.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

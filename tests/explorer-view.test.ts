@@ -11,6 +11,7 @@ beforeAll(() => installDomHelpers());
 describe("TASK-3 explorateur multi-parent", () => {
   it("une note à deux parents figure dans les deux branches et chaque occurrence ouvre le même fichier", async () => {
     const { rows, reveal, branch, app } = await openExplorer(FIXTURE);
+    // Personnes et Concepts sont aussi à la racine (ShowAtRoot) : passer par System › Types.
     reveal("Andrew Huberman · 4O.md", "Personnes · 4.md");
     reveal("Andrew Huberman · 4O.md", "Concepts · V.md");
     const occurrences = rows("Andrew Huberman · 4O.md");
@@ -27,8 +28,9 @@ describe("TASK-3 explorateur multi-parent", () => {
     for (const p of ["Sans frontmatter.md", "Vide · 7.md", "Divers.md", "Home.md", "System · 0.md"]) {
       expect(rows(p), p).toHaveLength(1);
     }
-    // HiddenInTree et ShowAtRoot ne sont pas lus : Personnes n'est que sous Types.
-    expect(rows("Personnes · 4.md")).toHaveLength(0);
+    // ShowAtRoot : Personnes est à la racine et reste sous Types. HiddenInTree n'est pas lu.
+    expect(rows("Personnes · 4.md")).toHaveLength(1);
+    expect(rows("Types · 9.md")).toHaveLength(0);
   });
 
   it("un cycle ne boucle pas : la note répétée est marquée et ne se déplie pas", async () => {

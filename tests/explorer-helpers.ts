@@ -23,7 +23,7 @@ export async function openExplorer(seed: Record<string, string>) {
     if (via) chain.unshift(via);
     while (!h.roots.includes(chain[0])) chain.unshift(h.parentsOf(chain[0])[0]);
     for (let i = 0; i < chain.length - 1; i++) {
-      const candidates = rows(chain[i]).filter((r) => i === 0 || branch(r) === chain[i - 1]);
+      const candidates = rows(chain[i]).filter((r) => branch(r) === (i === 0 ? null : chain[i - 1]));
       const row = candidates[0];
       if (row && isCollapsed(row)) expand(row);
     }
