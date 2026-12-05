@@ -28,28 +28,6 @@ export class FlatMindSettingTab extends PluginSettingTab {
         );
     }
 
-    new Setting(containerEl).setName("Explorateur").setHeading();
-    new Setting(containerEl)
-      .setName("Masquer les notes HiddenInTree")
-      .setDesc("Les notes marquées « HiddenInTree: true » (notes système) ne sont pas affichées dans l'arbre.")
-      .addToggle((t) =>
-        t.setValue(s.explorer.respectHiddenInTree).onChange(async (v) => {
-          s.explorer.respectHiddenInTree = v;
-          await this.plugin.saveSettings();
-          this.plugin.module("explorer")?.refresh();
-        }),
-      );
-    new Setting(containerEl)
-      .setName("Afficher aussi à la racine (ShowAtRoot)")
-      .setDesc("Les notes marquées « ShowAtRoot: true » apparaissent aussi à la racine de l'arbre.")
-      .addToggle((t) =>
-        t.setValue(s.explorer.respectShowAtRoot).onChange(async (v) => {
-          s.explorer.respectShowAtRoot = v;
-          await this.plugin.saveSettings();
-          this.plugin.module("explorer")?.refresh();
-        }),
-      );
-
     new Setting(containerEl).setName("Types et création").setHeading();
     new Setting(containerEl)
       .setName("Dossier des nouvelles fiches")

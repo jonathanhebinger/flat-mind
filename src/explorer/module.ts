@@ -44,8 +44,7 @@ export class ExplorerModule extends FeatureModule {
 
   /** Reconstruit le graphe ; l'arbre n'est redessiné que si la structure ou un titre a changé. */
   rebuild(force = false): void {
-    const s = this.plugin.settings.explorer;
-    const h = this.parents.build({ respectHiddenInTree: s.respectHiddenInTree, respectShowAtRoot: s.respectShowAtRoot });
+    const h = this.parents.build();
     const signature = h.signature((p) => {
       const f = this.notes.fileByPath(p);
       return f ? this.notes.displayName(f) : p;

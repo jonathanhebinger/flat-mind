@@ -212,7 +212,7 @@ export class PropertiesView extends ItemView {
     });
 
     const parentsCell = this.row(section, "Parents");
-    const { source, values } = rawParents(fm);
+    const values = rawParents(fm);
     const chips = parentsCell.createDiv({ cls: "flat-mind-chips" });
     for (const raw of values) {
       const target = notes.resolve(raw, file.path);
@@ -224,7 +224,6 @@ export class PropertiesView extends ItemView {
         !target,
       );
     }
-    if (source === "Parent") chips.createSpan({ cls: "flat-mind-hint", text: "(lu depuis l'ancien champ Parent)" });
     iconButton(parentsCell, "plus", "Ajouter un parent", async () => {
       const h = this.parents.build();
       const current = new Set(h.parentsOf(file.path));

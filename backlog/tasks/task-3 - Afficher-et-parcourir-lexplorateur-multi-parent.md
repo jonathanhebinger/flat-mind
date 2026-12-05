@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-05T10:57:00Z'
-updated_date: '2026-12-05T11:52:00Z'
+updated_date: '2026-12-05T11:57:00Z'
 labels:
   - explorateur
 milestone: m-0
@@ -48,6 +48,8 @@ Vérification : tests/explorer-view.test.ts exécute la vraie ExplorerView sous 
 Coffre réel (copie en mémoire) : « Cosmologie des Trous Noirs · 5I » (parents Cosmologie · 5J et Sélection Naturelle · 5K) s'ouvre depuis ses deux branches.
 Constat pour TASK-17 : deux notes pointent vers [[Philippe Silberzahn · 42]] alors que le fichier est « Philippe Silberzahn.md » ; l'explorateur les affiche avec un avertissement « Parent introuvable ».
 Réglages : HiddenInTree masque les notes système, ShowAtRoot les affiche aussi à la racine (désactivables).
+
+Mise à jour (Parents seul) : HiddenInTree et ShowAtRoot ne sont plus lus ; les racines sont exactement les notes sans parent résolu (plus les points d'entrée de cycles). Les notes système du coffre apparaissent donc sous System tant que TASK-17 ne les a pas reprises.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

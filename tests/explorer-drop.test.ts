@@ -1,41 +1,12 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from "vitest";
 import { Notice } from "obsidian";
-import { ExplorerView } from "../src/explorer/view";
 import { installDomHelpers } from "./dom";
 import { FIXTURE } from "./fixtures";
-import { settle, startPlugin } from "./helpers";
+import { openExplorer } from "./explorer-helpers";
 import { hasRealVault, loadVault, REAL_VAULT } from "./vault-loader";
 
 beforeAll(() => installDomHelpers());
-
-async function openExplorer(seed: Record<string, string>) {
-  const ctx = await startPlugin(seed);
-  const module = ctx.plugin.module("explorer")!;
-  const view = new ExplorerView({ app: ctx.app } as any, module);
-  ctx.app.workspace.getLeavesOfType = () => [{ view }];
-  view.load();
-  await view.onOpen();
-  const rows = (path: string) => [...view.contentEl.querySelectorAll<HTMLElement>(".flat-mind-row")].filter((r) => r.dataset.path === path);
-  /** Déplie la première branche menant à `path`. */
-  const reveal = (path: string) => {
-    const h = module.hierarchy;
-    const chain = [path];
-    while (!h.roots.includes(chain[0])) chain.unshift(h.parentsOf(chain[0]).find((x) => !h.hidden.has(x))!);
-    for (const p of chain.slice(0, -1)) {
-      const row = rows(p).find((r) => r.closest(".flat-mind-node")!.classList.contains("is-collapsed"));
-      row?.querySelector<HTMLElement>(".flat-mind-toggle")?.click();
-    }
-    return rows(path)[0];
-  };
-  const drop = async (source: HTMLElement, target: HTMLElement) => {
-    source.dispatchEvent(new Event("dragstart"));
-    target.dispatchEvent(new Event("dragover", { cancelable: true }));
-    target.dispatchEvent(new Event("drop", { cancelable: true }));
-    await settle();
-  };
-  return { ...ctx, module, view, rows, reveal, drop };
-}
 
 const NOTE = "Cosmologie des Trous Noirs · 5I.md";
 
@@ -64,12 +35,8 @@ describe("TASK-4 ajouter un parent par glisser-déposer", () => {
 
     const parents = module.hierarchy.parentsOf(NOTE);
     expect(parents).toHaveLength(3);
-    for (const p of parents) {
-      reveal(p);
-      const row = ctx.rows(p)[0];
-      if (row.closest(".flat-mind-node")!.classList.contains("is-collapsed")) row.querySelector<HTMLElement>(".flat-mind-toggle")!.click();
-    }
-    expect(ctx.rows(NOTE).length).toBeGreaterThanOrEqual(3);
+    for (const p of parents) reveal(NOTE, p);
+    expect(new Set(ctx.rows(NOTE).map(ctx.branch))).toEqual(new Set(parents));
   });
 
   it("déposer sur un parent déjà présent ne crée pas de doublon", async () => {
@@ -92,11 +59,11 @@ describe("TASK-4 ajouter un parent par glisser-déposer", () => {
     expect(app.vault.content("Personnes · 4.md")).toBe(before);
   });
 
-  it("une note qui ne porte que l'ancien Parent garde ce lien en gagnant le nouveau", async () => {
+  it("le champ Parent n'est ni lu ni recopié : seul le lien déposé entre dans Parents", async () => {
     const { reveal, drop, app, file } = await openExplorer(FIXTURE);
     await drop(reveal("Divers.md"), reveal("Mao · 56.md"));
     const fm = app.metadataCache.getFileCache(file("Divers.md")).frontmatter;
-    expect(fm.Parents).toEqual(["[[Home]]", "[[Mao · 56|Mao]]"]);
+    expect(fm.Parents).toEqual(["[[Mao · 56|Mao]]"]);
     expect(fm.Parent).toBe("[[Home]]");
   });
 });

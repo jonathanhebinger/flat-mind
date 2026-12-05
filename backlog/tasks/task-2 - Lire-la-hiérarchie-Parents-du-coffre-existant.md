@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-05T10:57:00Z'
-updated_date: '2026-12-05T11:46:00Z'
+updated_date: '2026-12-05T11:57:00Z'
 labels:
   - explorateur
 milestone: m-0
@@ -36,22 +36,22 @@ L'explorateur lit `Parents` selon la convention cible. Le contenu de l'ancien co
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. rawParents : Parents fait foi dès que la clé existe (même vide), sinon Parent ; Children et DerivedRelations ignorés.
-2. Résolution des liens via metadataCache (alias [[cible|titre]] compris), repli sur Name/aliases pour un texte brut ; cible absente consignée sans interrompre.
-3. Graphe en mémoire indexé par chemin de fichier (les notes id 0 sont distinguées par leur fichier) ; aucune écriture au chargement.
-4. Tests : fixtures représentatives + chargement en mémoire du coffre réel.
+1. rawParents : Parents est la seule source ; absent, null ou [] = sans parent. Parent, Children, DerivedRelations, HiddenInTree et ShowAtRoot ne sont pas lus.
+2. Résolution des liens comme Obsidian (getFirstLinkpathDest), alias [[cible|titre]] compris ; cible absente consignée sans interrompre.
+3. Graphe en mémoire indexé par chemin de fichier résolu ; aucune écriture au chargement.
+4. Tests : fixture reprenant le coffre + chargement en mémoire du coffre réel.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Règles de reprise retenues : Parents fait foi dès que la clé existe (même null ou []) ; sinon l'ancien Parent est lu ; Children et DerivedRelations ne sont jamais lus. Nom est lu en repli d'affichage seulement. Aucune réécriture : la reprise se fait au fil de l'eau quand l'utilisateur ajoute un parent (les liens lus dans Parent sont alors recopiés dans Parents, Parent reste intact).
-Une auto-référence (Home → Home) est ignorée. Un lien vers une cible absente est consigné (avertissement dans l'explorateur) sans bloquer la lecture.
-Tests : tests/hierarchy.test.ts (fixture reprenant le coffre + chargement en mémoire du coffre réel, 0 écriture).
+Convention retenue par l'utilisateur : tout passe par Parents. Les replis initiaux sur Parent et Nom, la recherche d'un texte brut par Name/alias, et les drapeaux HiddenInTree/ShowAtRoot ont été retirés du code ; la reprise des anciennes notes relève de TASK-17.
+Une auto-référence est ignorée. Une cible absente est consignée (avertissement « Parent introuvable » dans l'explorateur).
+Tests : tests/hierarchy.test.ts (7 tests, dont le coffre réel en mémoire, 0 écriture).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Lecture du graphe de parenté (src/explorer/hierarchy.ts, parents.ts) : Parents prioritaire, Parent en repli, Parents vide respecté, alias de liens et texte brut résolus, cibles absentes signalées sans interruption, notes id 0 distinguées par chemin, aucune écriture au chargement. Vérifié par 8 tests dont un sur une copie en mémoire du coffre réel.
+Lecture du graphe de parenté (src/explorer/hierarchy.ts, parents.ts) depuis Parents seul : liens avec alias résolus, Parents absent ou vide = sans parent, cibles absentes signalées sans interruption, fichiers distingués par leur lien résolu (id 0 partagé), aucune écriture au chargement. Vérifié par 7 tests dont un sur une copie en mémoire du coffre réel.
 <!-- SECTION:FINAL_SUMMARY:END -->

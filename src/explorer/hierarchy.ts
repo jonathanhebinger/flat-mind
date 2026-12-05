@@ -1,18 +1,8 @@
 import { toList } from "../core/links";
 
-/** Champ d'où proviennent les parents d'une note. */
-export type ParentSource = "Parents" | "Parent" | null;
-
-/**
- * Valeurs brutes de parenté d'une note.
- * `Parents` fait foi dès que la clé existe, même vide ; sinon l'ancien `Parent` est lu.
- * `Children` et `DerivedRelations` ne sont jamais lus.
- */
-export function rawParents(fm: Record<string, unknown> | null | undefined): { source: ParentSource; values: unknown[] } {
-  if (!fm) return { source: null, values: [] };
-  if (Object.prototype.hasOwnProperty.call(fm, "Parents")) return { source: "Parents", values: toList(fm.Parents) };
-  if (Object.prototype.hasOwnProperty.call(fm, "Parent")) return { source: "Parent", values: toList(fm.Parent) };
-  return { source: null, values: [] };
+/** Valeurs de parenté d'une note : `Parents` est la seule source. Absent ou vide = sans parent. */
+export function rawParents(fm: Record<string, unknown> | null | undefined): unknown[] {
+  return toList(fm?.Parents);
 }
 
 export interface NoteRecord {
@@ -20,20 +10,13 @@ export interface NoteRecord {
   frontmatter?: Record<string, unknown>;
 }
 
-export interface HierarchyOptions {
-  respectHiddenInTree?: boolean;
-  respectShowAtRoot?: boolean;
-}
-
 /** Graphe de parenté du coffre. Lecture seule : aucun fichier n'est modifié. */
 export class Hierarchy {
   /** Parents résolus (distincts, sans la note elle-même), dans l'ordre du frontmatter. */
   readonly parents = new Map<string, string[]>();
   readonly children = new Map<string, string[]>();
-  /** Valeurs de parenté non résolues, par note. */
+  /** Valeurs de `Parents` non résolues, par note. */
   readonly missing = new Map<string, string[]>();
-  readonly hidden = new Set<string>();
-  readonly showAtRoot = new Set<string>();
   /** Notes affichées à la racine. */
   readonly roots: string[] = [];
 
@@ -64,16 +47,13 @@ export class Hierarchy {
 
   /** Signature stable pour détecter un changement de structure. */
   signature(name: (path: string) => string): string {
-    const parts: string[] = [];
-    for (const path of this.paths) {
-      parts.push(`${path}\u0001${name(path)}\u0001${this.parentsOf(path).join("\u0002")}\u0001${this.hidden.has(path) ? 1 : 0}`);
-    }
+    const parts = this.paths.map((p) => `${p}\u0001${name(p)}\u0001${this.parentsOf(p).join("\u0002")}`);
     return parts.join("\n") + "\n#" + this.roots.join("\u0002");
   }
 }
 
 /**
- * Construit le graphe de parenté.
+ * Construit le graphe de parenté depuis `Parents`.
  * @param resolve résout une valeur de lien depuis une note vers un chemin, ou null si la cible est absente.
  * @param sortKey clé de tri des enfants et des racines.
  */
@@ -81,7 +61,6 @@ export function buildHierarchy(
   records: NoteRecord[],
   resolve: (value: unknown, sourcePath: string) => string | null,
   sortKey: (path: string) => string,
-  options: HierarchyOptions = {},
 ): Hierarchy {
   const paths = records.map((r) => r.path);
   const h = new Hierarchy(paths);
@@ -90,12 +69,9 @@ export function buildHierarchy(
     sortKey(a).localeCompare(sortKey(b), "fr", { numeric: true, sensitivity: "base" }) || a.localeCompare(b);
 
   for (const record of records) {
-    const fm = record.frontmatter;
-    if (options.respectHiddenInTree && fm?.HiddenInTree === true) h.hidden.add(record.path);
-    if (options.respectShowAtRoot && fm?.ShowAtRoot === true) h.showAtRoot.add(record.path);
     const resolved: string[] = [];
     const missing: string[] = [];
-    for (const value of rawParents(fm).values) {
+    for (const value of rawParents(record.frontmatter)) {
       let target: string | null = null;
       try {
         target = resolve(value, record.path);
@@ -118,22 +94,10 @@ export function buildHierarchy(
   }
   for (const list of h.children.values()) list.sort(compare);
 
-  // Racines : notes sans parent résolu, puis ShowAtRoot.
-  const visible = (p: string) => !h.hidden.has(p);
-  const roots: string[] = [];
-  const rootSet = new Set<string>();
-  const addRoot = (p: string) => {
-    if (!rootSet.has(p) && visible(p)) {
-      rootSet.add(p);
-      roots.push(p);
-    }
-  };
+  // Racines : notes sans parent résolu. Les notes qu'on n'atteint pas depuis une racine
+  // (cycle sans point d'entrée) deviennent racines pour rester accessibles.
   const sorted = [...paths].sort(compare);
-  for (const p of sorted) if (h.parentsOf(p).length === 0) addRoot(p);
-  for (const p of sorted) if (h.showAtRoot.has(p)) addRoot(p);
-
-  // Toute note visible doit rester accessible : celles qu'on n'atteint pas
-  // (cycle sans racine, parents tous masqués) deviennent des racines.
+  const roots = sorted.filter((p) => h.parentsOf(p).length === 0);
   const reached = new Set<string>();
   const walk = (start: string) => {
     const stack = [start];
@@ -141,13 +105,13 @@ export function buildHierarchy(
       const p = stack.pop()!;
       if (reached.has(p)) continue;
       reached.add(p);
-      for (const c of h.childrenOf(p)) if (visible(c) && !reached.has(c)) stack.push(c);
+      for (const c of h.childrenOf(p)) if (!reached.has(c)) stack.push(c);
     }
   };
   roots.forEach(walk);
   for (const p of sorted) {
-    if (visible(p) && !reached.has(p)) {
-      addRoot(p);
+    if (!reached.has(p)) {
+      roots.push(p);
       walk(p);
     }
   }

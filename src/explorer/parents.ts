@@ -1,7 +1,6 @@
 import { App, TFile } from "obsidian";
 import type { NoteService } from "../core/notes";
 import { Hierarchy, buildHierarchy, checkAddParent, rawParents } from "./hierarchy";
-import type { HierarchyOptions } from "./hierarchy";
 
 export type AddParentResult = "added" | "self" | "duplicate" | "cycle";
 
@@ -12,7 +11,7 @@ export class ParentService {
     private notes: NoteService,
   ) {}
 
-  build(options: HierarchyOptions = {}): Hierarchy {
+  build(): Hierarchy {
     const files = this.notes.markdownFiles();
     const records = files.map((f) => ({ path: f.path, frontmatter: this.notes.frontmatter(f) }));
     const nameCache = new Map<string, string>();
@@ -25,12 +24,12 @@ export class ParentService {
       }
       return n;
     };
-    return buildHierarchy(records, (value, source) => this.notes.resolve(value, source)?.path ?? null, name, options);
+    return buildHierarchy(records, (value, source) => this.notes.resolve(value, source)?.path ?? null, name);
   }
 
   /**
-   * Ajoute `parent` aux parents de `child`. Les liens existants (y compris ceux lus dans l'ancien
-   * champ `Parent`) sont recopiés tels quels dans `Parents` ; le fichier, son nom et son type ne changent pas.
+   * Ajoute `parent` aux parents de `child`. Les liens existants de `Parents` sont conservés tels quels ;
+   * le fichier, son nom et son type ne changent pas.
    */
   async addParent(child: TFile, parent: TFile, hierarchy?: Hierarchy): Promise<AddParentResult> {
     const h = hierarchy ?? this.build();
@@ -38,7 +37,7 @@ export class ParentService {
     if (check !== "ok") return check;
     let result: AddParentResult = "added";
     await this.app.fileManager.processFrontMatter(child, (fm: Record<string, unknown>) => {
-      const existing = rawParents(fm).values;
+      const existing = rawParents(fm);
       if (existing.some((v) => this.notes.resolve(v, child.path)?.path === parent.path)) {
         result = "duplicate";
         return;
@@ -52,7 +51,7 @@ export class ParentService {
   async removeParent(child: TFile, parent: TFile): Promise<boolean> {
     let removed = false;
     await this.app.fileManager.processFrontMatter(child, (fm: Record<string, unknown>) => {
-      const existing = rawParents(fm).values;
+      const existing = rawParents(fm);
       const kept = existing.filter((v) => this.notes.resolve(v, child.path)?.path !== parent.path);
       if (kept.length === existing.length) return;
       removed = true;

@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-05T10:57:00Z'
-updated_date: '2026-12-05T11:53:00Z'
+updated_date: '2026-12-05T11:57:00Z'
 labels:
   - explorateur
 milestone: m-0
@@ -48,6 +48,8 @@ Le glisser-déposer doit ajouter un chemin de navigation à une note existante. 
 Vérification : tests/explorer-drop.test.ts déclenche dragstart/drop sur la vraie ExplorerView (jsdom) avec une copie en mémoire du coffre réel : « Cosmologie des Trous Noirs · 5I » (Cosmologie, Sélection Naturelle) déposée sur « Entropie · 5H » → Parents passe à 3 liens, les 2 liens d'origine sont identiques, id/Name/Type/corps inchangés, aucun fichier créé, trois occurrences dans l'arbre. Doublon refusé sans écriture, dépôt sur soi et sur un descendant refusés.
 Une note ne portant que Parent garde ce lien recopié dans Parents (Parent intact) : à revoir si TASK-16 fixe « Parents seul ».
 Mêmes règles pour le menu contextuel « Ajouter un parent… », la commande « Ajouter un parent à la note active » et le bouton du panneau. Le glisser depuis l'explorateur de fichiers d'Obsidian passe par app.dragManager (API interne), non testé hors Obsidian.
+
+Mise à jour (Parents seul) : le champ Parent n'est ni lu ni recopié ; seul le lien déposé est ajouté aux valeurs existantes de Parents.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

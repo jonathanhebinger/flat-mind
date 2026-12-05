@@ -9,12 +9,6 @@ export interface FolderTypeRule {
 
 export interface FlatMindSettings {
   modules: Record<ModuleId, boolean>;
-  explorer: {
-    /** Masque les notes marquées `HiddenInTree: true` (notes système). */
-    respectHiddenInTree: boolean;
-    /** Affiche aussi à la racine les notes marquées `ShowAtRoot: true`. */
-    respectShowAtRoot: boolean;
-  };
   types: {
     /** Dossier où sont créées les nouvelles fiches ("" = racine du coffre). */
     newNoteFolder: string;
@@ -72,7 +66,6 @@ export const DEFAULT_SETTINGS: FlatMindSettings = {
     timestamps: false,
     journal: false,
   },
-  explorer: { respectHiddenInTree: true, respectShowAtRoot: true },
   types: { newNoteFolder: "", folderRules: [] },
   journal: {
     folder: "☀️ Journal",
@@ -85,7 +78,6 @@ export function mergeSettings(saved: Partial<FlatMindSettings> | null | undefine
   const s = saved ?? {};
   return {
     modules: { ...DEFAULT_SETTINGS.modules, ...(s.modules ?? {}) },
-    explorer: { ...DEFAULT_SETTINGS.explorer, ...(s.explorer ?? {}) },
     types: {
       ...DEFAULT_SETTINGS.types,
       ...(s.types ?? {}),

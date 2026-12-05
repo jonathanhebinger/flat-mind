@@ -23,7 +23,6 @@ export class TypesModule extends FeatureModule {
       this.app.metadataCache.on("changed", (file) => {
         const wasType = this.registry.current.isType(file.path);
         this.registry.invalidate();
-        this.notes.invalidate();
         if (wasType || this.registry.current.isType(file.path)) {
           // Une définition a changé : nouvel état de référence, sans écriture.
           this.relations.init();

@@ -5,14 +5,7 @@ export type Frontmatter = Record<string, unknown>;
 
 /** Accès commun aux notes : frontmatter, titres, résolution de liens et identifiants. */
 export class NoteService {
-  private nameIndex: Map<string, TFile> | null = null;
-
   constructor(private app: App) {}
-
-  /** À appeler quand le contenu du coffre change (invalide l'index des titres). */
-  invalidate(): void {
-    this.nameIndex = null;
-  }
 
   markdownFiles(): TFile[] {
     return this.app.vault.getMarkdownFiles();
@@ -27,14 +20,12 @@ export class NoteService {
     return file instanceof TFile ? file : null;
   }
 
-  /** Titre affiché : `Name`, sinon l'ancien `Nom`, sinon le nom de fichier sans suffixe d'identité. */
+  /** Titre affiché : `Name`, sinon le nom de fichier sans suffixe d'identité. */
   displayName(file: TFile): string {
     const fm = this.frontmatter(file);
     const name = fm?.Name;
     if (typeof name === "string" && name.trim()) return name.trim();
     if (typeof name === "number") return String(name);
-    const legacy = fm?.Nom;
-    if (typeof legacy === "string" && legacy.trim()) return splitBasename(legacy.trim()).title;
     return splitBasename(file.basename).title;
   }
 
@@ -45,16 +36,14 @@ export class NoteService {
   }
 
   /**
-   * Résout une valeur de frontmatter vers un fichier : lien Obsidian ([[…]], alias compris),
-   * lien Markdown, ou texte brut (nom de fichier, puis `Name` / alias).
+   * Résout une valeur de frontmatter vers un fichier, comme Obsidian : lien [[…]] (alias compris),
+   * lien Markdown ou chemin de lien écrit en texte.
    */
   resolve(value: unknown, sourcePath: string): TFile | null {
     const link = parseLink(value);
     if (!link) return null;
     const dest = this.app.metadataCache.getFirstLinkpathDest(link.linkpath, sourcePath);
-    if (dest && dest.extension === "md") return dest;
-    if (!link.explicit) return this.byName(link.linkpath);
-    return null;
+    return dest && dest.extension === "md" ? dest : null;
   }
 
   /** Résout une liste de valeurs ; renvoie les fichiers distincts et les valeurs non résolues. */
@@ -75,23 +64,6 @@ export class NoteService {
       }
     }
     return { files, missing };
-  }
-
-  private byName(name: string): TFile | null {
-    if (!this.nameIndex) {
-      const index = new Map<string, TFile>();
-      const files = [...this.markdownFiles()].sort((a, b) => a.path.localeCompare(b.path));
-      for (const file of files) {
-        const fm = this.frontmatter(file);
-        const keys = [this.displayName(file), ...toList(fm?.aliases).map(String)];
-        for (const key of keys) {
-          const k = key.trim().toLowerCase();
-          if (k && !index.has(k)) index.set(k, file);
-        }
-      }
-      this.nameIndex = index;
-    }
-    return this.nameIndex.get(name.trim().toLowerCase()) ?? null;
   }
 
   /** Lien de frontmatter vers `target`, au format du coffre : `[[<cible>|<titre>]]`. */

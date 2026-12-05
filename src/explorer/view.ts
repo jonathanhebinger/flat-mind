@@ -79,7 +79,7 @@ export class ExplorerView extends ItemView {
     const file = this.module.notes.fileByPath(path);
     if (!file) return;
     const isCycle = ancestors.includes(path);
-    const children = isCycle ? [] : h.childrenOf(path).filter((c) => !h.hidden.has(c));
+    const children = isCycle ? [] : h.childrenOf(path);
     const key = this.key(ancestors, path);
     const open = !isCycle && children.length > 0 && this.expanded.has(key);
 
@@ -241,7 +241,7 @@ export class ExplorerView extends ItemView {
     const seen = new Set(chain);
     let current = active.path;
     while (!h.roots.includes(current)) {
-      const next = h.parentsOf(current).find((p) => !seen.has(p) && !h.hidden.has(p));
+      const next = h.parentsOf(current).find((p) => !seen.has(p));
       if (!next) break;
       chain.unshift(next);
       seen.add(next);

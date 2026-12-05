@@ -29,11 +29,6 @@ export default class FlatMindPlugin extends Plugin {
   override async onload(): Promise<void> {
     this.settings = mergeSettings(await this.loadData());
     this.notes = new NoteService(this.app);
-    const invalidate = () => this.notes.invalidate();
-    this.registerEvent(this.app.metadataCache.on("changed", invalidate));
-    this.registerEvent(this.app.vault.on("rename", invalidate));
-    this.registerEvent(this.app.vault.on("delete", invalidate));
-    this.registerEvent(this.app.vault.on("create", invalidate));
     this.decorations = this.addChild(new DecorationService(this));
     this.addSettingTab(new FlatMindSettingTab(this.app, this));
     this.app.workspace.onLayoutReady(() => {
