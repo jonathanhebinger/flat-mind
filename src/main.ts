@@ -1,0 +1,145 @@
+import { Notice, Plugin, TFile } from "obsidian";
+import { DecorationService } from "./core/decorations";
+import type { FeatureModule, ModuleId } from "./core/module";
+import { NoteService } from "./core/notes";
+import { ExplorerModule } from "./explorer/module";
+import { IdentityModule } from "./identity/module";
+import { JournalModule } from "./journal/module";
+import { PresentationModule } from "./presentation/module";
+import { FlatMindSettings, MODULES, mergeSettings } from "./settings";
+import { FlatMindSettingTab } from "./settings-tab";
+import { TimestampsModule } from "./timestamps/module";
+import { TypesModule } from "./types/module";
+
+type ModuleMap = {
+  explorer: ExplorerModule;
+  identity: IdentityModule;
+  types: TypesModule;
+  presentation: PresentationModule;
+  timestamps: TimestampsModule;
+  journal: JournalModule;
+};
+
+export default class FlatMindPlugin extends Plugin {
+  override settings!: FlatMindSettings;
+  notes!: NoteService;
+  decorations!: DecorationService;
+  private active = new Map<ModuleId, FeatureModule>();
+
+  override async onload(): Promise<void> {
+    this.settings = mergeSettings(await this.loadData());
+    this.notes = new NoteService(this.app);
+    const invalidate = () => this.notes.invalidate();
+    this.registerEvent(this.app.metadataCache.on("changed", invalidate));
+    this.registerEvent(this.app.vault.on("rename", invalidate));
+    this.registerEvent(this.app.vault.on("delete", invalidate));
+    this.registerEvent(this.app.vault.on("create", invalidate));
+    this.decorations = this.addChild(new DecorationService(this));
+    this.addSettingTab(new FlatMindSettingTab(this.app, this));
+    this.app.workspace.onLayoutReady(() => {
+      for (const info of MODULES) {
+        if (this.settings.modules[info.id] && this.dependenciesMet(info.id)) this.startModule(info.id);
+      }
+    });
+  }
+
+  override onunload(): void {
+    this.active.clear();
+  }
+
+  async saveSettings(): Promise<void> {
+    await this.saveData(this.settings);
+  }
+
+  isEnabled(id: ModuleId): boolean {
+    return this.active.has(id);
+  }
+
+  module<K extends ModuleId>(id: K): ModuleMap[K] | undefined {
+    return this.active.get(id) as ModuleMap[K] | undefined;
+  }
+
+  /** Active ou désactive un module et ses dépendances, puis enregistre le réglage. */
+  async setModuleEnabled(id: ModuleId, enabled: boolean): Promise<void> {
+    if (enabled) {
+      const info = MODULES.find((m) => m.id === id);
+      for (const dep of info?.requires ?? []) {
+        if (!this.settings.modules[dep]) await this.setModuleEnabled(dep, true);
+      }
+      this.settings.modules[id] = true;
+      if (!this.active.has(id)) this.startModule(id);
+    } else {
+      for (const dependent of MODULES.filter((m) => m.requires?.includes(id))) {
+        if (this.settings.modules[dependent.id]) await this.setModuleEnabled(dependent.id, false);
+      }
+      this.settings.modules[id] = false;
+      this.stopModule(id);
+    }
+    await this.saveSettings();
+  }
+
+  /** Relance un module actif (après un changement de réglage). */
+  restartModule(id: ModuleId): void {
+    if (!this.active.has(id)) return;
+    this.stopModule(id);
+    this.startModule(id);
+  }
+
+  private dependenciesMet(id: ModuleId): boolean {
+    const info = MODULES.find((m) => m.id === id);
+    return (info?.requires ?? []).every((dep) => this.settings.modules[dep]);
+  }
+
+  private startModule(id: ModuleId): void {
+    if (this.active.has(id)) return;
+    let module: FeatureModule;
+    switch (id) {
+      case "explorer":
+        module = new ExplorerModule(this);
+        break;
+      case "identity":
+        module = new IdentityModule(this);
+        break;
+      case "types":
+        module = new TypesModule(this);
+        break;
+      case "presentation":
+        module = new PresentationModule(this);
+        break;
+      case "timestamps":
+        module = new TimestampsModule(this);
+        break;
+      case "journal":
+        module = new JournalModule(this);
+        break;
+    }
+    try {
+      this.active.set(id, module);
+      this.addChild(module);
+    } catch (error) {
+      this.active.delete(id);
+      console.error(`Flat Mind: impossible d'activer ${id}`, error);
+      new Notice(`Flat Mind : impossible d'activer le module ${id}.`);
+    }
+  }
+
+  private stopModule(id: ModuleId): void {
+    const module = this.active.get(id);
+    if (!module) return;
+    this.active.delete(id);
+    this.removeChild(module);
+  }
+
+  /** Ouvre une note dans l'onglet actif (ou un nouvel onglet). */
+  async openFile(file: TFile, newLeaf = false): Promise<void> {
+    await this.app.workspace.getLeaf(newLeaf ? "tab" : false).openFile(file);
+  }
+
+  /** Vrai si le chemin est dans le dossier des templates. */
+  isTemplate(path: string): boolean {
+    const folder = this.settings.templatesFolder.replace(/\/+$/, "");
+    if (folder && (path === folder || path.startsWith(folder + "/"))) return true;
+    const t = this.settings.journal.templates;
+    return [t.day, t.week, t.month, t.year].some((p) => p && (path === p || path === `${p}.md`));
+  }
+}

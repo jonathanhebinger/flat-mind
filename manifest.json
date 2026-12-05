@@ -1,0 +1,9 @@
+{
+  "id": "flat-mind",
+  "name": "Flat Mind",
+  "version": "0.1.0",
+  "minAppVersion": "1.7.2",
+  "description": "Explorateur multi-parent, fiches typées avec relations et journal à plat.",
+  "author": "Jonathan",
+  "isDesktopOnly": false
+}

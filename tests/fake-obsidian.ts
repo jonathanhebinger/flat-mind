@@ -1,0 +1,408 @@
+/**
+ * Implémentation en mémoire du sous-ensemble de l'API Obsidian utilisé par Flat Mind.
+ * Sert aux tests : coffre, cache de métadonnées, frontmatter, renommage avec mise à jour des liens.
+ */
+import { parse as yamlParse, stringify as yamlStringify } from "yaml";
+
+export type EventRef = { name: string; cb: (...args: any[]) => any; owner: Events };
+
+export class Events {
+  private handlers = new Map<string, ((...args: any[]) => any)[]>();
+  on(name: string, cb: (...args: any[]) => any): EventRef {
+    const list = this.handlers.get(name) ?? [];
+    list.push(cb);
+    this.handlers.set(name, list);
+    return { name, cb, owner: this };
+  }
+  offref(ref: EventRef): void {
+    const list = this.handlers.get(ref.name) ?? [];
+    this.handlers.set(ref.name, list.filter((c) => c !== ref.cb));
+  }
+  trigger(name: string, ...args: any[]): void {
+    for (const cb of [...(this.handlers.get(name) ?? [])]) cb(...args);
+  }
+  listenerCount(name: string): number {
+    return (this.handlers.get(name) ?? []).length;
+  }
+}
+
+export class Component {
+  private children: Component[] = [];
+  private cleanups: (() => void)[] = [];
+  private loaded = false;
+  load(): void {
+    if (this.loaded) return;
+    this.loaded = true;
+    this.onload();
+    for (const c of this.children) c.load();
+  }
+  onload(): void {}
+  unload(): void {
+    if (!this.loaded) return;
+    this.loaded = false;
+    for (const c of [...this.children]) c.unload();
+    this.children = [];
+    const cleanups = this.cleanups;
+    this.cleanups = [];
+    for (const fn of cleanups) fn();
+    this.onunload();
+  }
+  onunload(): void {}
+  addChild<T extends Component>(c: T): T {
+    this.children.push(c);
+    if (this.loaded) c.load();
+    return c;
+  }
+  removeChild<T extends Component>(c: T): T {
+    this.children = this.children.filter((x) => x !== c);
+    c.unload();
+    return c;
+  }
+  register(cb: () => any): void {
+    this.cleanups.push(cb);
+  }
+  registerEvent(ref: EventRef): void {
+    this.register(() => ref.owner.offref(ref));
+  }
+  registerDomEvent(): void {}
+  registerInterval(id: number): number {
+    return id;
+  }
+}
+
+export class TAbstractFile {
+  path = "";
+  name = "";
+  parent: TFolder | null = null;
+  vault!: Vault;
+}
+
+export class TFolder extends TAbstractFile {
+  children: TAbstractFile[] = [];
+  isRoot(): boolean {
+    return this.path === "/";
+  }
+}
+
+export class TFile extends TAbstractFile {
+  basename = "";
+  extension = "";
+  stat = { ctime: 0, mtime: 0, size: 0 };
+}
+
+export function normalizePath(path: string): string {
+  return path.replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\/|\/$/g, "") || "/";
+}
+
+export function parseYaml(text: string): any {
+  return yamlParse(text);
+}
+
+export function stringifyYaml(obj: any): string {
+  return yamlStringify(obj);
+}
+
+const FM = /^---\r?\n([\s\S]*?)\r?\n?---[ \t]*(?:\r?\n|$)/;
+
+export function getFrontMatterInfo(content: string) {
+  const m = FM.exec(content);
+  if (!m) return { exists: false, frontmatter: "", from: 0, to: 0, contentStart: 0 };
+  return { exists: true, frontmatter: m[1], from: 4, to: 4 + m[1].length, contentStart: m[0].length };
+}
+
+export class Vault extends Events {
+  files = new Map<string, { file: TFile; content: string }>();
+  folders = new Set<string>(["/"]);
+  failWrites = new Set<string>();
+  clock = 1_700_000_000_000;
+  constructor(public app: App) {
+    super();
+  }
+  private makeFile(path: string): TFile {
+    const f = new TFile();
+    this.setPath(f, path);
+    f.vault = this;
+    f.stat = { ctime: this.clock, mtime: this.clock, size: 0 };
+    return f;
+  }
+  setPath(f: TFile, path: string): void {
+    f.path = path;
+    f.name = path.split("/").pop()!;
+    const dot = f.name.lastIndexOf(".");
+    f.basename = dot > 0 ? f.name.slice(0, dot) : f.name;
+    f.extension = dot > 0 ? f.name.slice(dot + 1) : "";
+    const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "/";
+    const parent = new TFolder();
+    parent.path = folder;
+    f.parent = parent;
+  }
+  /** Ajoute un fichier sans événement (état initial du coffre). */
+  seed(path: string, content: string): TFile {
+    const f = this.makeFile(path);
+    this.files.set(path, { file: f, content });
+    this.app.metadataCache.index(f, content);
+    return f;
+  }
+  getMarkdownFiles(): TFile[] {
+    return [...this.files.values()].map((e) => e.file).filter((f) => f.extension === "md");
+  }
+  getAbstractFileByPath(path: string): TAbstractFile | null {
+    const e = this.files.get(path);
+    if (e) return e.file;
+    if (this.folders.has(path)) {
+      const f = new TFolder();
+      f.path = path;
+      return f;
+    }
+    return null;
+  }
+  async create(path: string, content: string): Promise<TFile> {
+    if (this.files.has(path)) throw new Error("File already exists.");
+    const f = this.makeFile(path);
+    this.files.set(path, { file: f, content });
+    this.trigger("create", f);
+    this.app.metadataCache.update(f, content);
+    return f;
+  }
+  async createFolder(path: string): Promise<void> {
+    this.folders.add(path);
+  }
+  async read(f: TFile): Promise<string> {
+    return this.files.get(f.path)!.content;
+  }
+  cachedRead(f: TFile): Promise<string> {
+    return this.read(f);
+  }
+  async modify(f: TFile, content: string): Promise<void> {
+    if (this.failWrites.has(f.path)) throw new Error("Écriture refusée (test).");
+    const e = this.files.get(f.path)!;
+    if (e.content === content) return;
+    e.content = content;
+    this.clock += 60_000;
+    f.stat.mtime = this.clock;
+    this.trigger("modify", f);
+    this.app.metadataCache.update(f, content);
+  }
+  async rename(f: TFile, newPath: string): Promise<void> {
+    const e = this.files.get(f.path)!;
+    const old = f.path;
+    this.files.delete(old);
+    this.setPath(f, newPath);
+    this.files.set(newPath, e);
+    this.app.metadataCache.move(old, newPath);
+    this.trigger("rename", f, old);
+  }
+  content(path: string): string {
+    return this.files.get(path)!.content;
+  }
+}
+
+interface CacheEntry {
+  frontmatter?: Record<string, unknown>;
+  links: string[];
+}
+
+export class MetadataCache extends Events {
+  private cache = new Map<string, CacheEntry>();
+  resolvedLinks: Record<string, Record<string, number>> = {};
+  constructor(public app: App) {
+    super();
+  }
+  index(f: TFile, content: string): CacheEntry {
+    const m = FM.exec(content);
+    let frontmatter: Record<string, unknown> | undefined;
+    if (m) {
+      try {
+        frontmatter = (yamlParse(m[1]) ?? {}) as Record<string, unknown>;
+      } catch {
+        frontmatter = undefined;
+      }
+    }
+    const links = [...content.matchAll(/\[\[([^\]|#]+)/g)].map((x) => x[1].trim());
+    const entry = { frontmatter, links };
+    this.cache.set(f.path, entry);
+    return entry;
+  }
+  update(f: TFile, content: string): void {
+    const entry = this.index(f, content);
+    this.recomputeLinks();
+    this.trigger("changed", f, content, { frontmatter: entry.frontmatter });
+  }
+  move(oldPath: string, newPath: string): void {
+    const e = this.cache.get(oldPath);
+    this.cache.delete(oldPath);
+    if (e) this.cache.set(newPath, e);
+    this.recomputeLinks();
+  }
+  recomputeLinks(): void {
+    const result: Record<string, Record<string, number>> = {};
+    for (const [path, entry] of this.cache) {
+      const links: Record<string, number> = {};
+      for (const l of entry.links) {
+        const dest = this.getFirstLinkpathDest(l, path);
+        if (dest) links[dest.path] = (links[dest.path] ?? 0) + 1;
+      }
+      result[path] = links;
+    }
+    this.resolvedLinks = result;
+  }
+  getFileCache(f: TFile): { frontmatter?: Record<string, unknown> } | null {
+    const e = this.cache.get(f.path);
+    return e ? { frontmatter: e.frontmatter } : null;
+  }
+  getFirstLinkpathDest(linkpath: string, _source: string): TFile | null {
+    const files = this.app.vault.getMarkdownFiles();
+    const lp = linkpath.replace(/\.md$/i, "").toLowerCase();
+    return (
+      files.find((f) => f.path.replace(/\.md$/i, "").toLowerCase() === lp) ??
+      files
+        .filter((f) => f.basename.toLowerCase() === lp.split("/").pop())
+        .sort((a, b) => a.path.length - b.path.length)[0] ??
+      null
+    );
+  }
+  fileToLinktext(f: TFile, _source: string, _omit = true): string {
+    const same = this.app.vault.getMarkdownFiles().filter((x) => x.basename === f.basename);
+    return same.length > 1 ? f.path.replace(/\.md$/, "") : f.basename;
+  }
+}
+
+export class FileManager {
+  constructor(public app: App) {}
+  async processFrontMatter(f: TFile, fn: (fm: any) => void): Promise<void> {
+    const content = await this.app.vault.read(f);
+    const m = FM.exec(content);
+    const fm = m ? ((yamlParse(m[1]) ?? {}) as Record<string, unknown>) : {};
+    fn(fm);
+    const body = m ? content.slice(m[0].length) : content;
+    await this.app.vault.modify(f, `---\n${yamlStringify(fm)}---\n${body}`);
+  }
+  async renameFile(f: TFile, newPath: string): Promise<void> {
+    const oldBase = f.basename;
+    await this.app.vault.rename(f, newPath);
+    const newBase = f.basename;
+    if (oldBase === newBase) return;
+    for (const other of this.app.vault.getMarkdownFiles()) {
+      const content = await this.app.vault.read(other);
+      const escaped = oldBase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const next = content.replace(new RegExp(`\\[\\[${escaped}(?=[\\]|#])`, "g"), `[[${newBase}`);
+      if (next !== content) await this.app.vault.modify(other, next);
+    }
+  }
+}
+
+export class Workspace extends Events {
+  active: TFile | null = null;
+  opened: string[] = [];
+  getActiveFile(): TFile | null {
+    return this.active;
+  }
+  getLeaf() {
+    return {
+      openFile: async (f: TFile) => {
+        this.active = f;
+        this.opened.push(f.path);
+      },
+    };
+  }
+  onLayoutReady(cb: () => void): void {
+    cb();
+  }
+  iterateAllLeaves(): void {}
+  getLeavesOfType(): any[] {
+    return [];
+  }
+  detachLeavesOfType(type: string): void {
+    this.detached.push(type);
+  }
+  detached: string[] = [];
+}
+
+export class App {
+  vault: Vault;
+  metadataCache: MetadataCache;
+  fileManager: FileManager;
+  workspace = new Workspace();
+  viewRegistry = {
+    views: new Set<string>(),
+    unregisterView: (type: string) => this.viewRegistry.views.delete(type),
+  };
+  constructor() {
+    this.metadataCache = new MetadataCache(this);
+    this.vault = new Vault(this);
+    this.fileManager = new FileManager(this);
+  }
+}
+
+export class Notice {
+  static messages: string[] = [];
+  constructor(message: string) {
+    Notice.messages.push(message);
+  }
+}
+
+export class Plugin extends Component {
+  commands = new Map<string, any>();
+  ribbon: { title: string; removed: boolean }[] = [];
+  data: any = null;
+  constructor(
+    public app: App,
+    public manifest: { id: string },
+  ) {
+    super();
+  }
+  addCommand(cmd: any) {
+    this.commands.set(cmd.id, cmd);
+    return { ...cmd, id: `${this.manifest.id}:${cmd.id}` };
+  }
+  removeCommand(id: string) {
+    this.commands.delete(id);
+  }
+  registerView(type: string) {
+    this.app.viewRegistry.views.add(type);
+  }
+  addRibbonIcon(_icon: string, title: string) {
+    const entry = { title, removed: false };
+    this.ribbon.push(entry);
+    return { remove: () => (entry.removed = true) } as any;
+  }
+  addSettingTab() {}
+  async loadData() {
+    return this.data;
+  }
+  async saveData(d: any) {
+    this.data = JSON.parse(JSON.stringify(d));
+  }
+}
+
+export function debounce<T extends unknown[]>(cb: (...args: T) => unknown) {
+  const fn = (...args: T) => {
+    cb(...args);
+  };
+  return Object.assign(fn, { cancel: () => fn, run: () => undefined });
+}
+
+// Éléments d'interface : non utilisés par les tests, présents pour l'import des modules.
+class Dummy {
+  constructor(..._args: any[]) {}
+}
+export class ItemView extends Component {
+  constructor(public leaf: any) {
+    super();
+  }
+}
+export class MarkdownView extends Dummy {}
+export class WorkspaceLeaf extends Dummy {}
+export class Modal extends Dummy {}
+export class FuzzySuggestModal extends Dummy {}
+export class Menu extends Dummy {}
+export class Setting extends Dummy {}
+export class PluginSettingTab extends Dummy {}
+export class ToggleComponent extends Dummy {}
+export class DropdownComponent extends Dummy {}
+export function setIcon(): void {}
+
+export type Command = any;
+export type IconName = string;
+export type View = any;
+export type FuzzyMatch<T> = { item: T };

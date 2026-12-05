@@ -1,0 +1,88 @@
+/* Flat Mind */
+
+/* Explorateur */
+.flat-mind-explorer .flat-mind-tree { padding: 4px 0; }
+.flat-mind-row {
+  padding-inline-start: calc(var(--flat-mind-depth, 0) * 16px + 4px) !important;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.flat-mind-row .tree-item-inner { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flat-mind-toggle { flex: 0 0 16px; }
+.flat-mind-toggle.is-leaf { visibility: hidden; }
+.flat-mind-row.is-active { background-color: var(--nav-item-background-active); color: var(--nav-item-color-active); }
+.flat-mind-row.is-drop-target { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
+.flat-mind-row.is-cycle { opacity: 0.6; font-style: italic; }
+.flat-mind-badge { font-size: var(--font-ui-smaller); color: var(--text-faint); display: inline-flex; align-items: center; }
+.flat-mind-badge svg { width: 12px; height: 12px; }
+.flat-mind-badge.mod-warning { color: var(--text-warning); }
+.flat-mind-suggest-path { font-size: var(--font-ui-smaller); color: var(--text-faint); }
+
+/* Bandeau en tête de note */
+.flat-mind-decorations { margin: 0 0 var(--size-4-3) 0; }
+.flat-mind-decorations.is-empty { display: none; }
+.flat-mind-decoration + .flat-mind-decoration { margin-top: var(--size-4-2); }
+.flat-mind-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1) var(--size-4-4);
+  padding: var(--size-4-2) var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  font-size: var(--font-ui-small);
+}
+.flat-mind-header-item { display: flex; gap: var(--size-4-2); align-items: baseline; min-width: 0; }
+.flat-mind-header-item.is-list { flex-basis: 100%; flex-direction: column; gap: 0; }
+.flat-mind-header-label { color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+.flat-mind-header-value { color: var(--text-normal); min-width: 0; }
+.flat-mind-value-list { margin: 0; padding-inline-start: var(--size-4-5); }
+.flat-mind-empty, .flat-mind-hint { color: var(--text-faint); }
+.flat-mind-unresolved { color: var(--text-warning); text-decoration: underline dotted; }
+
+/* Journal */
+.flat-mind-journal { font-size: var(--font-ui-small); display: flex; flex-direction: column; gap: var(--size-4-1); }
+.flat-mind-journal-nav { display: flex; align-items: center; gap: var(--size-4-2); flex-wrap: wrap; }
+.flat-mind-journal-title { font-weight: var(--font-semibold); }
+.flat-mind-journal-up, .flat-mind-journal-children, .flat-mind-journal-days { display: flex; flex-wrap: wrap; gap: var(--size-4-2); }
+.flat-mind-journal-up { margin-inline-start: auto; }
+.flat-mind-journal a { cursor: pointer; }
+.flat-mind-missing { color: var(--text-faint); text-decoration: none; }
+.flat-mind-missing:hover { color: var(--text-muted); text-decoration: underline; }
+
+/* Panneau des propriétés */
+.flat-mind-panel { font-size: var(--font-ui-small); }
+.flat-mind-panel-head { margin-bottom: var(--size-4-2); }
+.flat-mind-panel-title { font-weight: var(--font-semibold); font-size: var(--font-ui-medium); }
+.flat-mind-panel-path { color: var(--text-faint); font-size: var(--font-ui-smaller); word-break: break-all; }
+.flat-mind-warning { display: flex; gap: var(--size-4-1); align-items: center; color: var(--text-warning); margin: var(--size-4-1) 0; }
+.flat-mind-warning svg { width: 14px; height: 14px; }
+.flat-mind-section { border-top: 1px solid var(--background-modifier-border); padding: var(--size-4-2) 0; }
+.flat-mind-section > summary { cursor: pointer; font-weight: var(--font-semibold); color: var(--text-muted); }
+.flat-mind-section-body { display: flex; flex-direction: column; gap: var(--size-4-2); margin-top: var(--size-4-2); }
+.flat-mind-prop { display: grid; grid-template-columns: minmax(80px, 35%) 1fr; gap: var(--size-4-2); align-items: start; }
+.flat-mind-prop-label { color: var(--text-muted); overflow-wrap: anywhere; padding-top: 4px; }
+.flat-mind-prop-value { display: flex; flex-wrap: wrap; gap: var(--size-4-1); align-items: center; min-width: 0; }
+.flat-mind-input { width: 100%; }
+.flat-mind-readonly { color: var(--text-muted); padding-top: 4px; }
+.flat-mind-chips { display: flex; flex-wrap: wrap; gap: var(--size-4-1); align-items: center; }
+.flat-mind-chip {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 1px 6px; border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+}
+.flat-mind-chip.mod-warning { color: var(--text-warning); }
+.flat-mind-chip-label.is-link { cursor: pointer; color: var(--link-color); }
+.flat-mind-chip-remove { cursor: pointer; color: var(--text-faint); padding-inline-start: 2px; }
+.flat-mind-chip-remove:hover { color: var(--text-error); }
+.flat-mind-icon-button { padding: 2px; }
+.flat-mind-icon-button svg { width: 14px; height: 14px; }
+.flat-mind-list { display: flex; flex-direction: column; gap: var(--size-4-1); width: 100%; }
+.flat-mind-list-row { display: flex; gap: var(--size-4-1); align-items: center; }
+.flat-mind-row-actions { display: flex; flex-wrap: wrap; gap: var(--size-4-2); }
+
+/* Éditeur de disposition */
+.flat-mind-layout-list { display: flex; flex-direction: column; gap: var(--size-4-1); margin-bottom: var(--size-4-3); }
+.flat-mind-layout-row { display: flex; align-items: center; gap: var(--size-4-2); }
+.flat-mind-layout-label { flex: 1 1 auto; }
+.flat-mind-reason { margin: 0 0 var(--size-4-2) 0; }
