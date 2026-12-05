@@ -6,12 +6,6 @@ export async function settle(rounds = 20): Promise<void> {
   for (let i = 0; i < rounds; i++) await new Promise((r) => setTimeout(r, 0));
 }
 
-export function fm(lines: Record<string, unknown>, body = ""): string {
-  // YAML minimal via la lib yaml du faux runtime.
-  const { stringifyYaml } = require("obsidian");
-  return `---\n${stringifyYaml(lines)}---\n${body}`;
-}
-
 export async function startPlugin(seed: Record<string, string>, settings: any = null) {
   (globalThis as any).window ??= globalThis;
   (globalThis as any).document ??= { querySelectorAll: () => [], activeElement: null };
