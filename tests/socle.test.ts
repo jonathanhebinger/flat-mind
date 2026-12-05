@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { startPlugin } from "./helpers";
 
+const ALL_ON = {
+  modules: { explorer: true, identity: true, types: true, presentation: true, timestamps: true, journal: true },
+};
+
 describe("TASK-1 socle et modules", () => {
-  it("charge tous les modules par défaut", async () => {
-    const { plugin } = await startPlugin({ "A.md": "# A" });
+  it("n'active par défaut que les modules vérifiés", async () => {
+    const fresh = await startPlugin({ "A.md": "# A" });
+    expect(fresh.plugin.isEnabled("explorer")).toBe(true);
+    expect(fresh.plugin.isEnabled("timestamps")).toBe(false);
+    expect(fresh.plugin.isEnabled("identity")).toBe(false);
+  });
+
+  it("charge tous les modules activés", async () => {
+    const { plugin } = await startPlugin({ "A.md": "# A" }, ALL_ON);
     for (const id of ["explorer", "identity", "types", "presentation", "timestamps", "journal"] as const) {
       expect(plugin.isEnabled(id)).toBe(true);
     }
@@ -11,7 +22,7 @@ describe("TASK-1 socle et modules", () => {
   });
 
   it("désactiver un module retire ses commandes, vues, icônes et abonnements", async () => {
-    const { app, plugin } = await startPlugin({ "A.md": "# A" });
+    const { app, plugin } = await startPlugin({ "A.md": "# A" }, ALL_ON);
     const before = app.metadataCache.listenerCount("changed");
     await plugin.setModuleEnabled("explorer", false);
     const commands = (plugin as any).commands as Map<string, unknown>;
@@ -29,7 +40,7 @@ describe("TASK-1 socle et modules", () => {
   });
 
   it("désactiver Types désactive Présentation qui en dépend ; un module désactivé reste éteint au rechargement", async () => {
-    const { plugin } = await startPlugin({ "A.md": "# A" });
+    const { plugin } = await startPlugin({ "A.md": "# A" }, ALL_ON);
     await plugin.setModuleEnabled("types", false);
     expect(plugin.isEnabled("presentation")).toBe(false);
     const saved = (plugin as any).data;

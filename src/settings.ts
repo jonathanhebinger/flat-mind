@@ -63,13 +63,14 @@ export const MODULES: ModuleInfo[] = [
 ];
 
 export const DEFAULT_SETTINGS: FlatMindSettings = {
+  // Seuls les modules vérifiés sont actifs par défaut ; les autres s'activent dans les réglages.
   modules: {
     explorer: true,
-    identity: true,
-    types: true,
-    presentation: true,
-    timestamps: true,
-    journal: true,
+    identity: false,
+    types: false,
+    presentation: false,
+    timestamps: false,
+    journal: false,
   },
   explorer: { respectHiddenInTree: true, respectShowAtRoot: true },
   types: { newNoteFolder: "", folderRules: [] },
