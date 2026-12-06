@@ -246,8 +246,8 @@ describe("TASK-25 reprise des types historiques", () => {
     const securite = file(T("Sécurité ou Surveillance · 51"));
     expect(types.relations.values(securite, field("Idées · S", "sources")).every((v) => v.file)).toBe(true);
     expect(types.relations.values(securite, field("Idées · S", "sources"))).toHaveLength(1);
-    // Toutes les valeurs de relation sont des liens résolus, inverses compris, sauf « Dr K » qu'aucune note ne porte.
-    expect(fiches.unresolved.map((u: any) => u.value)).toEqual(["Dr K"]);
+    // Toutes les valeurs de relation sont des liens résolus, inverses compris.
+    expect(fiches.unresolved).toEqual([]);
     expect(fiches.missingInverse).toEqual([]);
   });
 });

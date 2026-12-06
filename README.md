@@ -222,7 +222,7 @@ Le script ne touche qu'à `Fields`, `Relations`, `FieldOrder` et aux jetons de `
 | `Children`, `DerivedRelations` | Supprimés. Les enfants se déduisent de `Parents` ; les inverses sont des champs déclarés. |
 | `Options` des champs (`Values`, `Multiple`…) | Fait (TASK-25) : les réglages passent au premier niveau du champ, par exemple `Values`. |
 | `Relations` avec `Left`, `Right`, `Mode`, `Authority` | Fait (TASK-25) : chaque extrémité devient un champ `relation` du type qui la porte, avec la même clé de valeur, `Target`, `Multiple` pour la cardinalité `many` et `Inverse` quand l'autre extrémité a une clé. Une relation `symmetric` est son propre inverse. Les valeurs des fiches gardent leur clé. |
-| Valeurs de relation en nom simple, par exemple `- Mao` | Fait (TASK-25) : converties en lien `"[[Mao · 56\|Mao]]"` quand une seule note du type cible porte ce nom. Reste `Dr K` sur `HealthyGamerGG · 3W`, qu'aucune note ne porte. |
+| Valeurs de relation en nom simple, par exemple `- Mao` | Fait (TASK-25) : converties en lien `"[[Mao · 56\|Mao]]"` quand une seule note du type cible porte ce nom. `Dr K` sur `HealthyGamerGG · 3W` a été relié à la main à `Alok Kanojia · 4Q`. |
 | `id` des champs, `FieldOrder` | Fait (TASK-25) : remplacés par l'ordre de `Fields`. |
 | `Layout` (`Version`, `Header`, `Footer`, blocs) | Conservé ; ses jetons désignent désormais les clés des champs (`statut`, `idees_idees`). Sa reprise en disposition relève de **TASK-10**. |
 | `TypeName`, `DefaultParents` | Le nom du type devient le `Name` de sa note. Le préremplissage passe par les parents et les règles de dossier. |

@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-06T10:48:00Z'
-updated_date: '2026-12-06T10:59:00Z'
+updated_date: '2026-12-06T11:00:00Z'
 labels:
   - types
   - relations
@@ -53,6 +53,8 @@ Script ponctuel scripts/migrate-legacy-types.mjs (hors plugin). Il modifie le fr
 Contrôle des fiches : 10 valeurs de relation étaient écrites en nom simple (Mao, Influence…), que l'ancien plugin résolvait par le nom ; 7 inverses n'existaient que par cette résolution. Pour que les valeurs restent résolues, la reprise les convertit en lien quand une seule note du type cible porte ce nom (Name, alias ou titre). 9 converties ; reste « Dr K » sur HealthyGamerGG · 3W, qu'aucune note ne porte. Après reprise : 0 inverse absent.
 Vérification : tests/migrate-legacy-types.test.ts 4/4 (fixture et coffre réel repris en mémoire). Copie du coffre reprise avec --write : diff limité aux 17 notes attendues, suite complète relancée sur la copie (seul écart, le test de périmètre qui attend AGENTS.md hors de la copie), reprise rejouée sans changement. Puis coffre repris : identique à la copie vérifiée. Suite complète 57/59, les 2 échecs étant les tests Web Clipper non commités d'une autre session.
 Sauvegarde des notes d'origine : scratchpad vault-backup-t25 (temporaire) ; l'historique d'Obsidian Sync garde aussi les versions précédentes.
+
+2026-12-06, à la demande de l'utilisateur : « Dr K » sur HealthyGamerGG · 3W relié à Alok Kanojia · 4Q, avec l'inverse ajouté dans personnes_oeuvres. Le rapport du script donne désormais 0 valeur non résolue et 0 inverse absent.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
