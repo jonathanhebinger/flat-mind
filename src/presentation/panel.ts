@@ -4,8 +4,8 @@ import { parseLink, toList } from "../core/links";
 import { rawParents } from "../explorer/hierarchy";
 import { ParentService, describeAddParent } from "../explorer/parents";
 import { CREATED_KEY, MODIFIED_KEY } from "../timestamps/history";
-import type { FieldDef, ResolvedType } from "../types/model";
-import { TYPE_DEFINITION_KEYS } from "../types/model";
+import type { FieldDef, ResolvedType, TypeModel } from "../types/model";
+import { FIELD_KINDS, TYPE_DEFINITION_KEYS } from "../types/model";
 import { readValue } from "../types/values";
 import { AddFieldModal, AddRelationModal } from "../types/ui";
 import { chooseNote, confirm, prompt } from "../ui/suggest";
@@ -30,6 +30,27 @@ const BASE_KEYS = ["Name", "Type", "Parents", "id", CREATED_KEY, MODIFIED_KEY];
  * Panneau latéral : toutes les propriétés de la note active, éditables avec un contrôle adapté.
  * Chaque enregistrement ne modifie que la clé concernée et préserve le reste du frontmatter.
  */
+/**
+ * Résumé d'une définition de champ. Relation : type cible, cardinalité et champ inverse
+ * (« symétrique » quand la relation vise son propre type et sa propre clé).
+ */
+export function describeField(model: TypeModel, f: FieldDef): string {
+  const label = FIELD_KINDS.find((k) => k.kind === f.kind)?.label ?? f.kind;
+  if (f.kind !== "relation") {
+    const options = f.kind === "select" ? ` (${f.options.join(", ")})` : f.multiline ? " multiligne" : f.url ? " URL" : "";
+    return `${label}${options}${f.multiple ? " · plusieurs valeurs" : ""} · ${f.key}`;
+  }
+  const target = f.targetPath ? model.defs.get(f.targetPath)?.name ?? f.targetPath : "cible manquante";
+  const cardinality = f.multiple ? "plusieurs" : "une seule";
+  let inverse = "sans inverse";
+  if (f.inverse && f.inverse === f.key && f.targetPath === f.ownerPath) inverse = "symétrique";
+  else if (f.inverse) {
+    const back = f.targetPath ? model.resolveType(f.targetPath)?.fields.find((x) => x.key === f.inverse) : undefined;
+    inverse = `inverse : ${back ? `${back.name} (${f.inverse})` : `${f.inverse}, absent`}`;
+  }
+  return `→ ${target} · ${cardinality} · ${inverse} · ${f.key}`;
+}
+
 export class PropertiesView extends ItemView {
   private file: TFile | null = null;
   private dirty = false;
@@ -321,14 +342,19 @@ export class PropertiesView extends ItemView {
       if (chosen) await this.setProperty("Template", notes.linkTo(chosen, file.path));
     });
 
-    const fieldsCell = this.row(section, "Champs");
-    const list = fieldsCell.createEl("ul", { cls: "flat-mind-value-list" });
-    for (const f of resolved.fields) {
-      const li = list.createEl("li");
-      const target = f.kind === "relation" && f.targetPath ? ` → ${types.registry.current.defs.get(f.targetPath)?.name ?? "?"}` : "";
-      li.appendText(`${f.name} · ${f.kind}${f.multiple ? " (liste)" : ""}${target}${f.inverse ? " ⇄" : ""}`);
-      if (f.ownerPath !== file.path) li.createSpan({ cls: "flat-mind-hint", text: ` (hérité de ${types.registry.current.defs.get(f.ownerPath)?.name})` });
-      else
+    const model = types.registry.current;
+    const definitionList = (title: string, fields: FieldDef[]) => {
+      const cell = this.row(section, title);
+      const list = cell.createEl("ul", { cls: "flat-mind-value-list flat-mind-def-list" });
+      if (fields.length === 0) list.createEl("li", { cls: "flat-mind-empty", text: "—" });
+      for (const f of fields) {
+        const li = list.createEl("li", { cls: "flat-mind-def-row", attr: { "data-key": f.key } });
+        li.createSpan({ cls: "flat-mind-def-name", text: f.name });
+        li.createSpan({ cls: "flat-mind-def-desc", text: describeField(model, f) });
+        if (f.ownerPath !== file.path) {
+          li.createSpan({ cls: "flat-mind-hint flat-mind-def-origin", text: `hérité de ${model.defs.get(f.ownerPath)?.name ?? f.ownerPath}` });
+          continue;
+        }
         iconButton(li, "trash", "Supprimer la définition", async () => {
           const ok = await confirm(this.app, "Supprimer le champ", `Retirer « ${f.name} » de la définition ? Les valeurs déjà saisies dans les fiches sont conservées.`);
           if (!ok) return;
@@ -336,7 +362,10 @@ export class PropertiesView extends ItemView {
             data.Fields = toList(data.Fields).filter((x) => (x as Record<string, unknown>)?.Key !== f.key);
           });
         });
-    }
+      }
+    };
+    definitionList("Champs", resolved.fields.filter((f) => f.kind !== "relation"));
+    definitionList("Relations", resolved.fields.filter((f) => f.kind === "relation"));
     const actions = section.createDiv({ cls: "flat-mind-row-actions" });
     actions.createEl("button", { text: "Ajouter un champ" }).addEventListener("click", () => new AddFieldModal(this.app, types, file).open());
     actions.createEl("button", { text: "Ajouter une relation" }).addEventListener("click", () => new AddRelationModal(this.app, types, file).open());

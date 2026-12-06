@@ -401,8 +401,6 @@ export class ItemView extends Component {
 }
 export class MarkdownView extends Dummy {}
 export class WorkspaceLeaf extends Dummy {}
-export class Modal extends Dummy {}
-export class FuzzySuggestModal extends Dummy {}
 export class MenuItem {
   title = "";
   icon = "";
@@ -443,13 +441,237 @@ export class Menu {
     Menu.last = this;
   }
 }
-export class Setting extends Dummy {}
 export class PluginSettingTab extends Dummy {}
-export class ToggleComponent extends Dummy {}
-export class DropdownComponent extends Dummy {}
 export function setIcon(): void {}
 
 export type Command = any;
 export type IconName = string;
 export type View = any;
 export type FuzzyMatch<T> = { item: T };
+
+/** Composants d'interface minimaux, rendus dans le DOM (tests sous jsdom). */
+type Cb<T> = ((value: T) => any) | null;
+const el = (tag: string, parent?: HTMLElement, cls?: string): any => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  parent?.appendChild(e);
+  return e;
+};
+export class Modal {
+  static opened: Modal[] = [];
+  containerEl: HTMLElement;
+  modalEl: HTMLElement;
+  titleEl: HTMLElement;
+  contentEl: HTMLElement;
+  constructor(public app: any) {
+    this.containerEl = el("div", undefined, "modal-container");
+    this.modalEl = el("div", this.containerEl, "modal");
+    this.titleEl = el("div", this.modalEl, "modal-title");
+    this.contentEl = el("div", this.modalEl, "modal-content");
+  }
+  open(): void {
+    Modal.opened.push(this);
+    this.onOpen();
+  }
+  close(): void {
+    Modal.opened = Modal.opened.filter((m) => m !== this);
+    this.onClose();
+  }
+  onOpen(): void {}
+  onClose(): void {}
+}
+export class FuzzySuggestModal<T> extends Modal {
+  placeholder = "";
+  setPlaceholder(p: string): void {
+    this.placeholder = p;
+  }
+  getItems(): T[] {
+    return [];
+  }
+  /** Choix simulé d'un élément, comme un clic dans la liste. */
+  choose(item: T): void {
+    (this as any).onChooseItem(item, new MouseEvent("click"));
+    this.close();
+  }
+}
+abstract class ValueComponent<T> {
+  protected cb: Cb<T> = null;
+  onChange(cb: (value: T) => any): this {
+    this.cb = cb;
+    return this;
+  }
+}
+export class TextComponent extends ValueComponent<string> {
+  inputEl: HTMLInputElement;
+  constructor(containerEl: HTMLElement, tag = "input") {
+    super();
+    this.inputEl = el(tag, containerEl);
+    this.inputEl.addEventListener("input", () => this.cb?.(this.inputEl.value));
+  }
+  setValue(v: string): this {
+    this.inputEl.value = v;
+    return this;
+  }
+  getValue(): string {
+    return this.inputEl.value;
+  }
+  setPlaceholder(p: string): this {
+    this.inputEl.placeholder = p;
+    return this;
+  }
+  setDisabled(d: boolean): this {
+    this.inputEl.disabled = d;
+    return this;
+  }
+}
+export class TextAreaComponent extends TextComponent {
+  constructor(containerEl: HTMLElement) {
+    super(containerEl, "textarea");
+  }
+}
+export class DropdownComponent extends ValueComponent<string> {
+  selectEl: HTMLSelectElement;
+  constructor(containerEl: HTMLElement) {
+    super();
+    this.selectEl = el("select", containerEl, "dropdown");
+    this.selectEl.addEventListener("change", () => this.cb?.(this.selectEl.value));
+  }
+  addOption(value: string, label: string): this {
+    const o = el("option", this.selectEl);
+    o.value = value;
+    o.textContent = label;
+    return this;
+  }
+  addOptions(options: Record<string, string>): this {
+    for (const [v, l] of Object.entries(options)) this.addOption(v, l);
+    return this;
+  }
+  setValue(v: string): this {
+    this.selectEl.value = v;
+    return this;
+  }
+  getValue(): string {
+    return this.selectEl.value;
+  }
+  setDisabled(d: boolean): this {
+    this.selectEl.disabled = d;
+    return this;
+  }
+}
+export class ToggleComponent extends ValueComponent<boolean> {
+  toggleEl: HTMLElement;
+  private value = false;
+  constructor(containerEl: HTMLElement) {
+    super();
+    this.toggleEl = el("div", containerEl, "checkbox-container");
+    this.toggleEl.addEventListener("click", () => {
+      this.setValue(!this.value);
+      this.cb?.(this.value);
+    });
+  }
+  setValue(v: boolean): this {
+    this.value = v;
+    this.toggleEl.classList.toggle("is-enabled", v);
+    return this;
+  }
+  getValue(): boolean {
+    return this.value;
+  }
+  setTooltip(t: string): this {
+    this.toggleEl.setAttribute("aria-label", t);
+    return this;
+  }
+  setDisabled(d: boolean): this {
+    this.toggleEl.toggleAttribute("disabled", d);
+    return this;
+  }
+}
+export class ButtonComponent {
+  buttonEl: HTMLButtonElement;
+  constructor(containerEl: HTMLElement) {
+    this.buttonEl = el("button", containerEl);
+  }
+  setButtonText(t: string): this {
+    this.buttonEl.textContent = t;
+    return this;
+  }
+  setCta(): this {
+    this.buttonEl.classList.add("mod-cta");
+    return this;
+  }
+  setWarning(): this {
+    this.buttonEl.classList.add("mod-warning");
+    return this;
+  }
+  setIcon(): this {
+    return this;
+  }
+  setTooltip(t: string): this {
+    this.buttonEl.setAttribute("aria-label", t);
+    return this;
+  }
+  setDisabled(d: boolean): this {
+    this.buttonEl.disabled = d;
+    return this;
+  }
+  onClick(cb: (evt: MouseEvent) => any): this {
+    this.buttonEl.addEventListener("click", (e) => cb(e));
+    return this;
+  }
+}
+export class ExtraButtonComponent extends ButtonComponent {}
+export class Setting {
+  settingEl: HTMLElement;
+  infoEl: HTMLElement;
+  nameEl: HTMLElement;
+  descEl: HTMLElement;
+  controlEl: HTMLElement;
+  constructor(containerEl: HTMLElement) {
+    this.settingEl = el("div", containerEl, "setting-item");
+    this.infoEl = el("div", this.settingEl, "setting-item-info");
+    this.nameEl = el("div", this.infoEl, "setting-item-name");
+    this.descEl = el("div", this.infoEl, "setting-item-description");
+    this.controlEl = el("div", this.settingEl, "setting-item-control");
+  }
+  setName(n: string): this {
+    this.nameEl.textContent = n;
+    return this;
+  }
+  setDesc(d: string): this {
+    this.descEl.textContent = d;
+    return this;
+  }
+  setHeading(): this {
+    this.settingEl.classList.add("setting-item-heading");
+    return this;
+  }
+  setClass(c: string): this {
+    this.settingEl.classList.add(c);
+    return this;
+  }
+  setDisabled(): this {
+    return this;
+  }
+  private add<C>(C: new (el: HTMLElement) => C, cb: (c: C) => any): this {
+    cb(new C(this.controlEl));
+    return this;
+  }
+  addText(cb: (c: TextComponent) => any): this {
+    return this.add(TextComponent, cb);
+  }
+  addTextArea(cb: (c: TextAreaComponent) => any): this {
+    return this.add(TextAreaComponent, cb);
+  }
+  addDropdown(cb: (c: DropdownComponent) => any): this {
+    return this.add(DropdownComponent, cb);
+  }
+  addToggle(cb: (c: ToggleComponent) => any): this {
+    return this.add(ToggleComponent, cb);
+  }
+  addButton(cb: (c: ButtonComponent) => any): this {
+    return this.add(ButtonComponent, cb);
+  }
+  addExtraButton(cb: (c: ExtraButtonComponent) => any): this {
+    return this.add(ExtraButtonComponent, cb);
+  }
+}

@@ -192,7 +192,9 @@ Le plugin ne migre et ne déplace aucun fichier existant. Pour reprendre un coff
 
 La cardinalité est une option du champ. Prévoir des listes de texte libre et de `datetime`, ainsi que les sélections et relations multiples, sous forme de listes YAML. `Modifié le` est une liste de `datetime`. Laisser `tags` et `aliases` dans leur format natif Obsidian.
 
-Une relation plusieurs-à-plusieurs peut relier une citation à plusieurs personnes et plusieurs sources. Si l'inverse est activé, chaque ajout ou retrait met aussi à jour le lien inverse dans le frontmatter de chaque note liée.
+Une relation plusieurs-à-plusieurs peut relier une citation à plusieurs personnes et plusieurs sources. Si l'inverse est activé, chaque ajout ou retrait met aussi à jour le lien inverse dans le frontmatter de chaque note liée. Cela vaut pour un ajout ou un retrait depuis le panneau comme pour une édition des propriétés ou du YAML. Sans inverse, rien n'est écrit sur la cible. Le panneau ne propose que les notes du type cible ou de ses sous-types. Un lien déjà présent n'est pas ajouté une seconde fois. Une cible introuvable ou un échec d'écriture de l'inverse s'affiche dans un message. La commande **Réparer les relations inverses** écrit alors chaque inverse manquant, sans rien supprimer.
+
+Dans le panneau, la définition d'un type sépare ses **Champs** et ses **Relations**. Chaque relation indique son libellé, le type cible, la cardinalité (« plusieurs » ou « une seule ») et son inverse : le libellé et la clé du champ en retour, « symétrique » quand la relation vise son propre type et sa propre clé, ou « sans inverse ». Un champ hérité indique son type d'origine.
 
 ### Édition des valeurs et définition des champs
 
