@@ -3,10 +3,12 @@ import { composeBasename, toList } from "../core/links";
 import { formatInstant } from "../core/dates";
 import { FeatureModule } from "../core/module";
 import { NoteCreator, composeNote, slug } from "./creation";
-import type { FieldKind } from "./model";
 import { RelationSync } from "./relation-sync";
 import { TypeRegistry } from "./registry";
-import { AddFieldModal, AddRelationModal, CreateNoteModal, NewTypeModal, TypeReportModal } from "./ui";
+import { FieldDraft, draftToYaml } from "./definitions";
+import { FieldDefinitionModal } from "./field-modal";
+import type { FieldDef } from "./model";
+import { CreateNoteModal, NewTypeModal, TypeReportModal } from "./ui";
 
 export class TypesModule extends FeatureModule {
   registry!: TypeRegistry;
@@ -75,12 +77,12 @@ export class TypesModule extends FeatureModule {
     this.addCommand({
       id: "type-add-field",
       name: "Ajouter un champ au type actif…",
-      checkCallback: (checking) => this.withActiveType(checking, (f) => new AddFieldModal(this.app, this, f).open()),
+      checkCallback: (checking) => this.withActiveType(checking, (f) => this.openFieldModal(f, null, "text")),
     });
     this.addCommand({
       id: "type-add-relation",
       name: "Ajouter une relation au type actif…",
-      checkCallback: (checking) => this.withActiveType(checking, (f) => new AddRelationModal(this.app, this, f).open()),
+      checkCallback: (checking) => this.withActiveType(checking, (f) => this.openFieldModal(f, null, "relation")),
     });
     this.addCommand({ id: "types-check", name: "Vérifier les types", callback: () => this.showReport() });
     this.addCommand({
@@ -132,8 +134,17 @@ export class TypesModule extends FeatureModule {
     return slug(this.typeLabel(typeFile)) || slug(typeFile.basename) || "champ";
   }
 
+  /**
+   * Fenêtre de définition d'un champ : création (`field` null) ou modification. Un champ hérité
+   * se modifie depuis son type d'origine.
+   */
+  openFieldModal(typeFile: TFile, field: FieldDef | null, kind: FieldDef["kind"] = "text"): void {
+    const owner = field ? this.notes.fileByPath(field.ownerPath) ?? typeFile : typeFile;
+    new FieldDefinitionModal(this.app, this, owner, field, kind).open();
+  }
+
   /** Clé libre dans le coffre : une même clé ne désigne qu'une propriété. */
-  private uniqueKey(typeFile: TFile, label: string): string {
+  uniqueKey(typeFile: TFile, label: string): string {
     const base = `${this.keyPrefix(typeFile)}_${slug(label) || "champ"}`;
     const used = new Set<string>();
     for (const def of this.registry.current.defs.values()) for (const f of def.fields) used.add(f.key);
@@ -143,53 +154,60 @@ export class TypesModule extends FeatureModule {
     return key;
   }
 
-  /** Ajoute un champ (hors relation) à la fin de `Fields`. */
-  async addField(typeFile: TFile, spec: FieldSpec): Promise<string> {
-    const key = this.uniqueKey(typeFile, spec.name);
+  /**
+   * Enregistre une définition de champ sur le type : remplacée à sa place si `original` est
+   * donné, sinon ajoutée à la fin de `Fields`. Les clés inconnues de l'entrée existante sont
+   * conservées. Pour une relation, l'inverse est tenu des deux côtés : un nouvel inverse crée le
+   * champ en retour sur le type cible ; un inverse retiré ou remplacé est retiré du champ en
+   * retour, qui devient une relation sans inverse. Les valeurs des fiches ne sont jamais réécrites.
+   */
+  async saveField(typeFile: TFile, input: FieldDraft, original: FieldDef | null): Promise<void> {
+    const draft: FieldDraft = { ...input, key: input.key.trim(), name: input.name.trim(), values: input.values.map((v) => v.trim()).filter(Boolean) };
+    const target = draft.kind === "relation" && draft.targetPath ? this.notes.fileByPath(draft.targetPath) : null;
+    let back: Record<string, unknown> | null = null;
+    if (target && draft.newInverseName?.trim()) {
+      const backKey = this.uniqueKey(target, draft.newInverseName);
+      draft.inverse = backKey;
+      back = { Key: backKey, Name: draft.newInverseName.trim(), Type: "relation", Multiple: true, Target: this.notes.linkTo(typeFile, target.path), Inverse: draft.key };
+    }
+    const entry = draftToYaml(draft, target ? this.notes.linkTo(target, typeFile.path) : null);
+    const managed = new Set(["Key", "Name", "Type", "Multiple", "Multiline", "URL", "Values", "Target", "Inverse"]);
     await this.app.fileManager.processFrontMatter(typeFile, (fm: Record<string, unknown>) => {
-      const field: Record<string, unknown> = { Key: key, Name: spec.name, Type: spec.kind };
-      if (spec.multiple) field.Multiple = true;
-      if (spec.kind === "text" && spec.multiline) field.Multiline = true;
-      if (spec.kind === "text" && spec.url) field.URL = true;
-      if (spec.kind === "select") field.Values = spec.values;
-      fm.Fields = [...toList(fm.Fields), field];
+      const list = toList(fm.Fields) as Record<string, unknown>[];
+      const index = original ? list.findIndex((x) => x && x.Key === original.key) : -1;
+      if (index >= 0) {
+        const extras = Object.fromEntries(Object.entries(list[index]).filter(([k]) => !managed.has(k)));
+        list[index] = { ...entry, ...extras };
+      } else list.push(entry);
+      fm.Fields = list;
     });
-    new Notice(`Champ « ${spec.name} » ajouté (clé ${key}).`);
-    return key;
-  }
-
-  /** Ajoute une relation ; avec un inverse, le type cible reçoit le champ qui renvoie vers celle-ci. */
-  async addRelation(
-    typeFile: TFile,
-    spec: { name: string; target: TFile; many: boolean; inverseName: string | null },
-  ): Promise<void> {
-    const key = this.uniqueKey(typeFile, spec.name);
-    const inverseKey = spec.inverseName ? this.uniqueKey(spec.target, spec.inverseName) : null;
-    const relation: Record<string, unknown> = {
-      Key: key,
-      Name: spec.name,
-      Type: "relation",
-      Target: this.notes.linkTo(spec.target, typeFile.path),
+    const setBackInverse = async (typePath: string | null, key: string, inverse: string | null) => {
+      const file = typePath ? this.notes.fileByPath(typePath) : null;
+      if (!file) return;
+      await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+        fm.Fields = (toList(fm.Fields) as Record<string, unknown>[]).map((x) => {
+          if (!x || x.Key !== key) return x;
+          const { Inverse: _old, ...rest } = x;
+          return inverse ? { ...rest, Inverse: inverse } : rest;
+        });
+      });
     };
-    if (spec.many) relation.Multiple = true;
-    if (inverseKey) relation.Inverse = inverseKey;
-    await this.app.fileManager.processFrontMatter(typeFile, (fm: Record<string, unknown>) => {
-      fm.Fields = [...toList(fm.Fields), relation];
-    });
-    if (inverseKey && spec.inverseName) {
-      const back = {
-        Key: inverseKey,
-        Name: spec.inverseName,
-        Type: "relation",
-        Target: this.notes.linkTo(typeFile, spec.target.path),
-        Multiple: true,
-        Inverse: key,
-      };
-      await this.app.fileManager.processFrontMatter(spec.target, (fm: Record<string, unknown>) => {
+    // Ancien inverse abandonné (hors relation symétrique, qui est son propre inverse).
+    if (original?.kind === "relation" && original.inverse && original.inverse !== original.key) {
+      const kept = draft.kind === "relation" && draft.inverse === original.inverse && draft.targetPath === original.targetPath;
+      if (!kept) await setBackInverse(original.targetPath, original.inverse, null);
+    }
+    if (back && target) {
+      await this.app.fileManager.processFrontMatter(target, (fm: Record<string, unknown>) => {
         fm.Fields = [...toList(fm.Fields), back];
       });
+    } else if (target && draft.inverse && draft.inverse !== draft.key && (draft.inverse !== original?.inverse || draft.targetPath !== original?.targetPath)) {
+      // Inverse choisi parmi les champs existants du type cible : il renvoie désormais vers ce champ.
+      await setBackInverse(target.path, draft.inverse, draft.key);
     }
-    new Notice(`Relation « ${spec.name} » ajoutée (clé ${key}${inverseKey ? `, inverse ${inverseKey}` : ""}).`);
+    this.registry.invalidate();
+    this.relations.init();
+    new Notice(`Champ « ${draft.name} » enregistré (clé ${draft.key}${back ? `, inverse ${draft.inverse} créé` : ""}).`);
   }
 
   /** Crée une note de type autonome (ou qui étend `extendsFile`), sans note système. */
@@ -221,11 +239,3 @@ export class TypesModule extends FeatureModule {
   }
 }
 
-export interface FieldSpec {
-  name: string;
-  kind: FieldKind;
-  values: string[];
-  multiple: boolean;
-  multiline: boolean;
-  url: boolean;
-}

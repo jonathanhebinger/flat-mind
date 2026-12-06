@@ -7,7 +7,6 @@ import { CREATED_KEY, MODIFIED_KEY } from "../timestamps/history";
 import type { FieldDef, ResolvedType, TypeModel } from "../types/model";
 import { FIELD_KINDS, TYPE_DEFINITION_KEYS } from "../types/model";
 import { readValue } from "../types/values";
-import { AddFieldModal, AddRelationModal } from "../types/ui";
 import { chooseNote, confirm, prompt } from "../ui/suggest";
 import {
   checkboxControl,
@@ -348,7 +347,11 @@ export class PropertiesView extends ItemView {
       const list = cell.createEl("ul", { cls: "flat-mind-value-list flat-mind-def-list" });
       if (fields.length === 0) list.createEl("li", { cls: "flat-mind-empty", text: "—" });
       for (const f of fields) {
-        const li = list.createEl("li", { cls: "flat-mind-def-row", attr: { "data-key": f.key } });
+        const li = list.createEl("li", {
+          cls: "flat-mind-def-row is-clickable",
+          attr: { "data-key": f.key, "aria-label": f.ownerPath === file.path ? "Modifier la définition" : "Modifier dans le type d'origine" },
+        });
+        li.addEventListener("click", () => types.openFieldModal(file, f));
         li.createSpan({ cls: "flat-mind-def-name", text: f.name });
         li.createSpan({ cls: "flat-mind-def-desc", text: describeField(model, f) });
         if (f.ownerPath !== file.path) {
@@ -367,8 +370,8 @@ export class PropertiesView extends ItemView {
     definitionList("Champs", resolved.fields.filter((f) => f.kind !== "relation"));
     definitionList("Relations", resolved.fields.filter((f) => f.kind === "relation"));
     const actions = section.createDiv({ cls: "flat-mind-row-actions" });
-    actions.createEl("button", { text: "Ajouter un champ" }).addEventListener("click", () => new AddFieldModal(this.app, types, file).open());
-    actions.createEl("button", { text: "Ajouter une relation" }).addEventListener("click", () => new AddRelationModal(this.app, types, file).open());
+    actions.createEl("button", { text: "Ajouter un champ" }).addEventListener("click", () => types.openFieldModal(file, null, "text"));
+    actions.createEl("button", { text: "Ajouter une relation" }).addEventListener("click", () => types.openFieldModal(file, null, "relation"));
     actions.createEl("button", { text: "Disposition de l'en-tête" }).addEventListener("click", () => this.module.openLayoutEditor(file));
   }
 
