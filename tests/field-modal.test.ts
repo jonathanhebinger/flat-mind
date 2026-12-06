@@ -217,3 +217,54 @@ describe("TASK-15 définitions de champs dans une modale", () => {
     expect(model.resolveType("Personnes · 4.md")!.errors).toEqual([]);
   });
 });
+
+describe("TASK-26 suppression d'une définition depuis sa modale", () => {
+  it("les lignes de la définition n'ont plus de corbeille ; la suppression passe par la modale et sa confirmation", async () => {
+    const { app, plugin, types, file, fields } = await start();
+    const view = new PropertiesView({ app } as any, plugin.module("presentation")!);
+    view.load();
+    app.workspace.active = file("Sources · 3.md");
+    await view.onOpen();
+    view.render();
+    expect(view.contentEl.querySelectorAll(".flat-mind-def-row").length).toBe(2);
+    expect(view.contentEl.querySelector(".flat-mind-def-row .flat-mind-icon-button")).toBeNull();
+
+    const before = await app.vault.read(file("Sources · 3.md"));
+    (view.contentEl.querySelector('.flat-mind-def-row[data-key="sources_auteurs"]') as HTMLElement).click();
+    const ui = modal();
+    await ui.click("Supprimer");
+    let confirmation = modal();
+    expect(confirmation.m.titleEl.textContent).toBe("Supprimer la relation « Auteurs »");
+    expect(confirmation.m.contentEl.textContent).toContain("Retirer la relation « Auteurs » (sources_auteurs) de la définition de « Sources » ?");
+    await confirmation.click("Annuler");
+    expect(await app.vault.read(file("Sources · 3.md"))).toBe(before);
+    expect(ui.isOpen()).toBe(true);
+
+    await ui.click("Supprimer");
+    confirmation = modal();
+    await confirmation.click("Supprimer");
+    expect(ui.isOpen()).toBe(false);
+    expect(fields("Sources · 3.md").map((f: any) => f.Key)).toEqual(["sources_nature"]);
+    // Le champ en retour reste, sans inverse ; les valeurs des fiches sont conservées.
+    expect(fields("Personnes · 4.md")).toEqual([{ Key: "personnes_oeuvres", Name: "Oeuvres", Type: "relation", Multiple: true, Target: "[[Sources · 3]]" }]);
+    expect(app.metadataCache.getFileCache(file("Ce cours · 4Z.md")).frontmatter).toHaveProperty("sources_auteurs");
+    expect(types.registry.current.resolveType("Sources · 3.md")!.fields.map((f) => f.key)).toEqual(["sources_nature"]);
+    view.render();
+    expect([...view.contentEl.querySelectorAll(".flat-mind-def-row")].map((li) => li.getAttribute("data-key"))).toEqual(["sources_nature"]);
+  });
+
+  it("depuis un sous-type, une ligne héritée indique son origine et ne propose pas la suppression", async () => {
+    const { types, file, def, fields } = await start();
+    types.openFieldModal(file("Podcasts · P.md"), def("Podcasts · P.md", "sources_nature"));
+    let ui = modal();
+    expect(ui.button("Supprimer")).toBeUndefined();
+    expect(ui.q(".flat-mind-field-inherited")!.textContent).toBe("Champ hérité : il se supprime depuis le type « Sources ».");
+    await ui.click("Annuler");
+    types.openFieldModal(file("Sources · 3.md"), def("Sources · 3.md", "sources_nature"));
+    ui = modal();
+    expect(ui.button("Supprimer")).toBeTruthy();
+    await ui.click("Supprimer");
+    await modal().click("Supprimer");
+    expect(fields("Sources · 3.md").map((f: any) => f.Key)).toEqual(["sources_auteurs"]);
+  });
+});

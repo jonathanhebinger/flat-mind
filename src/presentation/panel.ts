@@ -7,7 +7,7 @@ import { CREATED_KEY, MODIFIED_KEY } from "../timestamps/history";
 import type { FieldDef, ResolvedType, TypeModel } from "../types/model";
 import { FIELD_KINDS, TYPE_DEFINITION_KEYS } from "../types/model";
 import { readValue } from "../types/values";
-import { chooseNote, confirm, prompt } from "../ui/suggest";
+import { chooseNote, prompt } from "../ui/suggest";
 import { chip, iconButton, renderValue } from "./controls";
 import { valueEditor } from "./inline-edit";
 import type { PresentationModule } from "./module";
@@ -460,15 +460,7 @@ export class PropertiesView extends ItemView {
         li.createSpan({ cls: "flat-mind-def-desc", text: describeField(model, f) });
         if (f.ownerPath !== file.path) {
           li.createSpan({ cls: "flat-mind-hint flat-mind-def-origin", text: `hérité de ${model.defs.get(f.ownerPath)?.name ?? f.ownerPath}` });
-          continue;
         }
-        iconButton(li, "trash", "Supprimer la définition", async () => {
-          const ok = await confirm(this.app, "Supprimer le champ", `Retirer « ${f.name} » de la définition ? Les valeurs déjà saisies dans les fiches sont conservées.`);
-          if (!ok) return;
-          await this.app.fileManager.processFrontMatter(file, (data: Record<string, unknown>) => {
-            data.Fields = toList(data.Fields).filter((x) => (x as Record<string, unknown>)?.Key !== f.key);
-          });
-        });
       }
     };
     definitionList("Champs", resolved.fields.filter((f) => f.kind !== "relation"));

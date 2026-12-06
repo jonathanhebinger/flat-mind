@@ -140,7 +140,8 @@ export class TypesModule extends FeatureModule {
    */
   openFieldModal(typeFile: TFile, field: FieldDef | null, kind: FieldDef["kind"] = "text"): void {
     const owner = field ? this.notes.fileByPath(field.ownerPath) ?? typeFile : typeFile;
-    new FieldDefinitionModal(this.app, this, owner, field, kind).open();
+    // La suppression se fait depuis le type qui définit le champ, pas depuis un sous-type.
+    new FieldDefinitionModal(this.app, this, owner, field, kind, !!field && owner === typeFile).open();
   }
 
   /** Clé libre dans le coffre : une même clé ne désigne qu'une propriété. */
@@ -181,17 +182,7 @@ export class TypesModule extends FeatureModule {
       } else list.push(entry);
       fm.Fields = list;
     });
-    const setBackInverse = async (typePath: string | null, key: string, inverse: string | null) => {
-      const file = typePath ? this.notes.fileByPath(typePath) : null;
-      if (!file) return;
-      await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-        fm.Fields = (toList(fm.Fields) as Record<string, unknown>[]).map((x) => {
-          if (!x || x.Key !== key) return x;
-          const { Inverse: _old, ...rest } = x;
-          return inverse ? { ...rest, Inverse: inverse } : rest;
-        });
-      });
-    };
+    const setBackInverse = (typePath: string | null, key: string, inverse: string | null) => this.setInverse(typePath, key, inverse);
     // Ancien inverse abandonné (hors relation symétrique, qui est son propre inverse).
     if (original?.kind === "relation" && original.inverse && original.inverse !== original.key) {
       const kept = draft.kind === "relation" && draft.inverse === original.inverse && draft.targetPath === original.targetPath;
@@ -208,6 +199,35 @@ export class TypesModule extends FeatureModule {
     this.registry.invalidate();
     this.relations.init();
     new Notice(`Champ « ${draft.name} » enregistré (clé ${draft.key}${back ? `, inverse ${draft.inverse} créé` : ""}).`);
+  }
+
+  /** Écrit (ou retire) `Inverse` sur le champ `key` du type `typePath`. `onlyIf` : seulement s'il vise cette clé. */
+  private async setInverse(typePath: string | null, key: string, inverse: string | null, onlyIf?: string): Promise<void> {
+    const file = typePath ? this.notes.fileByPath(typePath) : null;
+    if (!file) return;
+    await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+      fm.Fields = (toList(fm.Fields) as Record<string, unknown>[]).map((x) => {
+        if (!x || x.Key !== key || (onlyIf !== undefined && x.Inverse !== onlyIf)) return x;
+        const { Inverse: _old, ...rest } = x;
+        return inverse ? { ...rest, Inverse: inverse } : rest;
+      });
+    });
+  }
+
+  /**
+   * Retire la définition du champ de `Fields`. Les valeurs et liens des fiches restent tels quels.
+   * Le champ en retour d'une relation devient une relation sans inverse.
+   */
+  async deleteField(typeFile: TFile, field: FieldDef): Promise<void> {
+    await this.app.fileManager.processFrontMatter(typeFile, (fm: Record<string, unknown>) => {
+      fm.Fields = (toList(fm.Fields) as Record<string, unknown>[]).filter((x) => !x || x.Key !== field.key);
+    });
+    if (field.kind === "relation" && field.inverse && field.inverse !== field.key) {
+      await this.setInverse(field.targetPath, field.inverse, null, field.key);
+    }
+    this.registry.invalidate();
+    this.relations.init();
+    new Notice(`${field.kind === "relation" ? "Relation" : "Champ"} « ${field.name} » retiré du type ; les valeurs des fiches sont conservées.`);
   }
 
   /**

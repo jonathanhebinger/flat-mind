@@ -1,5 +1,6 @@
 import { App, Modal, Setting, TFile } from "obsidian";
 import { sortByName } from "../core/notes";
+import { confirm } from "../ui/suggest";
 import { FieldDraft, draftOf, emptyDraft, incompatibilities, validateDraft } from "./definitions";
 import { FIELD_KINDS, FieldDef, FieldKind } from "./model";
 import type { TypesModule } from "./module";
@@ -30,6 +31,8 @@ export class FieldDefinitionModal extends Modal {
     private typeFile: TFile,
     private original: FieldDef | null,
     kind: FieldKind = "text",
+    /** Ouverte depuis le type qui définit le champ : la suppression est proposée. */
+    private deletable = false,
   ) {
     super(app);
     this.draft = original ? draftOf(original) : emptyDraft(kind);
@@ -85,7 +88,21 @@ export class FieldDefinitionModal extends Modal {
     this.optionsEl = contentEl.createDiv({ cls: "flat-mind-field-options" });
     this.renderOptions();
     this.messagesEl = contentEl.createDiv({ cls: "flat-mind-field-messages" });
-    new Setting(contentEl)
+    if (this.original && !this.deletable) {
+      contentEl.createDiv({
+        cls: "setting-item-description flat-mind-field-inherited",
+        text: `Champ hérité : il se supprime depuis le type « ${typeName} ».`,
+      });
+    }
+    const buttons = new Setting(contentEl);
+    buttons.settingEl.addClass("flat-mind-field-buttons");
+    if (this.original && this.deletable) {
+      buttons.addButton((b) => {
+        b.setButtonText("Supprimer").setWarning().onClick(() => void this.remove());
+        b.buttonEl.addClass("flat-mind-field-delete");
+      });
+    }
+    buttons
       .addButton((b) => b.setButtonText("Annuler").onClick(() => this.close()))
       .addButton((b) => {
         this.saveButton = b.buttonEl;
@@ -202,6 +219,20 @@ export class FieldDefinitionModal extends Modal {
       t.setValue(d.newInverseName ?? "").onChange((v) => (d.newInverseName = v));
     });
     fillInverses();
+  }
+
+  private async remove(): Promise<void> {
+    const field = this.original!;
+    const what = field.kind === "relation" ? "la relation" : "le champ";
+    const ok = await confirm(
+      this.app,
+      `Supprimer ${what} « ${field.name} »`,
+      `Retirer ${what} « ${field.name} » (${field.key}) de la définition de « ${this.module.typeLabel(this.typeFile)} » ? Les valeurs déjà saisies dans les fiches sont conservées.`,
+      "Supprimer",
+    );
+    if (!ok) return;
+    await this.module.deleteField(this.typeFile, field);
+    this.close();
   }
 
   private async submit(): Promise<void> {
