@@ -49,15 +49,6 @@ export class TypeRegistry {
     return this.current.isType(file.path);
   }
 
-  /** Note de méta-type (celle dont le Type pointe vers elle-même, ex. « Type · 0 »). */
-  metaType(): TFile | null {
-    for (const file of this.typeFiles()) {
-      const fm = this.notes.frontmatter(file);
-      if (this.notes.resolve(fm?.Type, file.path)?.path === file.path) return file;
-    }
-    return null;
-  }
-
   /** Notes dont le type est compatible avec `targetTypePath` (le type lui-même ou un sous-type). */
   compatibleNotes(targetTypePath: string | null): TFile[] {
     const model = this.current;

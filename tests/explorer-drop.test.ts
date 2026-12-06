@@ -8,18 +8,19 @@ import { hasRealVault, loadVault, REAL_VAULT } from "./vault-loader";
 
 beforeAll(() => installDomHelpers());
 
-const NOTE = "Cosmologie des Trous Noirs · 5I.md";
+// Le coffre réel est rangé dans le dossier Flat Mind (TASK-22).
+const NOTE = "Flat Mind/Cosmologie des Trous Noirs · 5I.md";
 
 describe("TASK-4 ajouter un parent par glisser-déposer", () => {
   it.skipIf(!hasRealVault)("note réelle à deux parents déposée sous un troisième : trois branches, données conservées", async () => {
-    const ctx = await openExplorer(loadVault(REAL_VAULT));
+    const ctx = await openExplorer(loadVault(REAL_VAULT), {});
     const { app, file, reveal, drop, module } = ctx;
     const before = app.vault.content(NOTE);
     const fmBefore = app.metadataCache.getFileCache(file(NOTE)).frontmatter;
     expect(module.hierarchy.parentsOf(NOTE)).toHaveLength(2);
     const fileCount = app.vault.getMarkdownFiles().length;
 
-    await drop(reveal(NOTE), reveal("Entropie · 5H.md"));
+    await drop(reveal(NOTE), reveal("Flat Mind/Entropie · 5H.md"));
 
     const fm = app.metadataCache.getFileCache(file(NOTE)).frontmatter;
     expect(fm.Parents.slice(0, 2)).toEqual(fmBefore.Parents);

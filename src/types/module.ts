@@ -2,7 +2,7 @@ import { Notice, TAbstractFile, TFile, normalizePath } from "obsidian";
 import { composeBasename, toList } from "../core/links";
 import { formatTimestamp } from "../core/dates";
 import { FeatureModule } from "../core/module";
-import { NoteCreator, composeNote, randomId, slug } from "./creation";
+import { NoteCreator, composeNote, slug } from "./creation";
 import type { FieldKind } from "./model";
 import { RelationSync } from "./relation-sync";
 import { TypeRegistry } from "./registry";
@@ -114,60 +114,73 @@ export class TypesModule extends FeatureModule {
     new TypeReportModal(this.app, lines).open();
   }
 
+  /** Préfixe des clés proposées : le nom du type sans accents, au singulier tel qu'écrit. */
   private keyPrefix(typeFile: TFile): string {
-    return slug(this.notes.displayName(typeFile)) || slug(typeFile.basename) || "champ";
+    return slug(this.typeLabel(typeFile)) || slug(typeFile.basename) || "champ";
   }
 
-  private uniqueKey(typeFile: TFile, base: string): string {
-    const resolved = this.registry.current.resolveType(typeFile.path);
-    const used = new Set([...(resolved?.fields ?? []).map((f) => f.key), ...(resolved?.endpoints ?? []).map((e) => e.key)]);
+  /** Clé libre dans le coffre : une même clé ne désigne qu'une propriété. */
+  private uniqueKey(typeFile: TFile, label: string): string {
+    const base = `${this.keyPrefix(typeFile)}_${slug(label) || "champ"}`;
+    const used = new Set<string>();
+    for (const def of this.registry.current.defs.values()) for (const f of def.fields) used.add(f.key);
     let key = base;
     let n = 2;
     while (used.has(key)) key = `${base}_${n++}`;
     return key;
   }
 
-  async addField(typeFile: TFile, name: string, kind: FieldKind, values: string[], multiple: boolean): Promise<void> {
-    const id = randomId("fld");
-    const key = this.uniqueKey(typeFile, `${this.keyPrefix(typeFile)}_${slug(name) || "champ"}`);
-    const token = `${this.registry.current.defs.get(typeFile.path)?.token ?? typeFile.path}:${id}`;
+  /** Ajoute un champ (hors relation) à la fin de `Fields`. */
+  async addField(typeFile: TFile, spec: FieldSpec): Promise<string> {
+    const key = this.uniqueKey(typeFile, spec.name);
     await this.app.fileManager.processFrontMatter(typeFile, (fm: Record<string, unknown>) => {
-      const field: Record<string, unknown> = { id, Key: key, Name: name, Type: kind };
-      if (kind === "select") field.Options = { Values: values, Multiple: multiple };
+      const field: Record<string, unknown> = { Key: key, Name: spec.name, Type: spec.kind };
+      if (spec.multiple) field.Multiple = true;
+      if (spec.kind === "text" && spec.multiline) field.Multiline = true;
+      if (spec.kind === "text" && spec.url) field.URL = true;
+      if (spec.kind === "select") field.Values = spec.values;
       fm.Fields = [...toList(fm.Fields), field];
-      if (Array.isArray(fm.FieldOrder) && fm.FieldOrder.length) fm.FieldOrder = [...fm.FieldOrder, token];
     });
-    new Notice(`Champ « ${name} » ajouté (clé ${key}).`);
+    new Notice(`Champ « ${spec.name} » ajouté (clé ${key}).`);
+    return key;
   }
 
+  /** Ajoute une relation ; avec un inverse, le type cible reçoit le champ qui renvoie vers celle-ci. */
   async addRelation(
     typeFile: TFile,
     spec: { name: string; target: TFile; many: boolean; inverseName: string | null },
   ): Promise<void> {
-    const id = randomId("rel");
-    const key = this.uniqueKey(typeFile, `${this.keyPrefix(typeFile)}_${slug(spec.name) || "relation"}`);
-    const inverseKey = spec.inverseName
-      ? this.uniqueKey(spec.target, `${this.keyPrefix(spec.target)}_${slug(spec.inverseName) || "relation"}`)
-      : null;
-    const token = `${this.registry.current.defs.get(typeFile.path)?.token ?? typeFile.path}:${id}:left`;
+    const key = this.uniqueKey(typeFile, spec.name);
+    const inverseKey = spec.inverseName ? this.uniqueKey(spec.target, spec.inverseName) : null;
+    const relation: Record<string, unknown> = {
+      Key: key,
+      Name: spec.name,
+      Type: "relation",
+      Target: this.notes.linkTo(spec.target, typeFile.path),
+    };
+    if (spec.many) relation.Multiple = true;
+    if (inverseKey) relation.Inverse = inverseKey;
     await this.app.fileManager.processFrontMatter(typeFile, (fm: Record<string, unknown>) => {
-      const right: Record<string, unknown> = { Type: this.notes.linkTo(spec.target, typeFile.path) };
-      if (inverseKey) Object.assign(right, { Key: inverseKey, Name: spec.inverseName, Cardinality: "many" });
-      const relation = {
-        id,
-        Mode: inverseKey ? "bidirectional" : "directed",
-        Authority: "left",
-        Left: { Type: this.notes.linkTo(typeFile, typeFile.path), Key: key, Name: spec.name, Cardinality: spec.many ? "many" : "one" },
-        Right: right,
-      };
-      fm.Relations = [...toList(fm.Relations), relation];
-      if (Array.isArray(fm.FieldOrder) && fm.FieldOrder.length) fm.FieldOrder = [...fm.FieldOrder, token];
+      fm.Fields = [...toList(fm.Fields), relation];
     });
+    if (inverseKey && spec.inverseName) {
+      const back = {
+        Key: inverseKey,
+        Name: spec.inverseName,
+        Type: "relation",
+        Target: this.notes.linkTo(typeFile, spec.target.path),
+        Multiple: true,
+        Inverse: key,
+      };
+      await this.app.fileManager.processFrontMatter(spec.target, (fm: Record<string, unknown>) => {
+        fm.Fields = [...toList(fm.Fields), back];
+      });
+    }
     new Notice(`Relation « ${spec.name} » ajoutée (clé ${key}${inverseKey ? `, inverse ${inverseKey}` : ""}).`);
   }
 
+  /** Crée une note de type autonome (ou qui étend `extendsFile`), sans note système. */
   async createType(name: string, extendsFile: TFile | null): Promise<TFile | null> {
-    const meta = this.registry.metaType();
     const id = this.notes.nextId();
     const folder = this.notes.scopedPath(this.plugin.settings.types.newNoteFolder);
     const path = normalizePath(`${folder ? folder + "/" : ""}${composeBasename(name, id)}.md`);
@@ -180,13 +193,10 @@ export class TypesModule extends FeatureModule {
     }
     const usual = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
     const parent = usual ? this.notes.fileByPath(usual) : null;
-    const fm: Record<string, unknown> = { id, Name: name };
-    if (meta) fm.Type = this.notes.linkTo(meta, path);
-    if (extendsFile) fm.Extends = this.notes.linkTo(extendsFile, path);
+    const fm: Record<string, unknown> = { id, Name: name, aliases: [name] };
     fm.Parents = parent ? [this.notes.linkTo(parent, path)] : [];
-    fm.aliases = [name];
+    if (extendsFile) fm.Extends = this.notes.linkTo(extendsFile, path);
     fm.Fields = [];
-    fm.Relations = [];
     if (this.plugin.isEnabled("timestamps")) fm["Créé le"] = formatTimestamp();
     try {
       if (folder && !this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder);
@@ -196,4 +206,13 @@ export class TypesModule extends FeatureModule {
       return null;
     }
   }
+}
+
+export interface FieldSpec {
+  name: string;
+  kind: FieldKind;
+  values: string[];
+  multiple: boolean;
+  multiline: boolean;
+  url: boolean;
 }

@@ -84,13 +84,9 @@ export class NoteCreator {
     private registry: TypeRegistry,
   ) {}
 
-  /** Type proposé par le premier parent qui en propose un. */
+  /** Type proposé par un parent : le parent lui-même s'il est une note de type. */
   parentType(parent: TFile): TFile | null {
-    const fm = this.notes.frontmatter(parent);
-    const explicit = this.notes.resolve(fm?.ChildType, parent.path);
-    if (explicit && this.registry.isType(explicit)) return explicit;
-    if (this.registry.isType(parent) && parent.path !== this.registry.metaType()?.path) return parent;
-    return null;
+    return this.registry.isType(parent) ? parent : null;
   }
 
   suggestType(parents: TFile[], folder: string, rules: FolderTypeRule[]): TypeSuggestion {
@@ -122,7 +118,7 @@ export class NoteCreator {
     let body = "";
     const resolved = options.type ? this.registry.current.resolveType(options.type.path) : null;
     if (resolved) {
-      for (const field of resolved.fields) fm[field.key] = emptyValue(field.kind, field.multiple);
+      for (const field of resolved.fields) fm[field.key] = emptyValue(field);
       if (resolved.templateOwner) {
         const template = this.notes.resolve(resolved.templateRaw, resolved.templateOwner.path);
         if (template) {

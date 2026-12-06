@@ -67,8 +67,8 @@ export class FlatMindSettingTab extends PluginSettingTab {
     containerEl.createEl("p", {
       cls: "setting-item-description",
       text:
-        "Préremplissage du type à la création : le premier parent (dans l'ordre de Parents) qui propose un type l'emporte " +
-        "(propriété « ChildType » du parent, ou le parent est lui-même une note de type) ; à défaut, la règle de dossier la plus précise s'applique.",
+        "Préremplissage du type à la création : le premier parent (dans l'ordre de Parents) qui est une note de type l'emporte ; " +
+        "à défaut, la règle de dossier la plus précise s'applique.",
     });
     s.types.folderRules.forEach((rule, index) => {
       new Setting(containerEl)

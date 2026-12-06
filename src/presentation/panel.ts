@@ -4,8 +4,9 @@ import { parseLink, toList } from "../core/links";
 import { rawParents } from "../explorer/hierarchy";
 import { ParentService, describeAddParent } from "../explorer/parents";
 import { CREATED_KEY, MODIFIED_KEY } from "../timestamps/history";
-import type { FieldDef, RelationEndpoint, ResolvedType } from "../types/model";
-import { orderByTokens } from "../types/model";
+import type { FieldDef, ResolvedType } from "../types/model";
+import { TYPE_DEFINITION_KEYS } from "../types/model";
+import { readValue } from "../types/values";
 import { AddFieldModal, AddRelationModal } from "../types/ui";
 import { chooseNote, confirm, prompt } from "../ui/suggest";
 import {
@@ -24,7 +25,6 @@ import type { PresentationModule } from "./module";
 export const PROPERTIES_VIEW = "flat-mind-properties";
 
 const BASE_KEYS = ["Name", "Type", "Parents", "id", CREATED_KEY, MODIFIED_KEY];
-const TYPE_DEFINITION_KEYS = ["Extends", "Fields", "Relations", "FieldOrder", "Layout", "Template", "TypeName", "ChildType"];
 
 /**
  * Panneau latéral : toutes les propriétés de la note active, éditables avec un contrôle adapté.
@@ -139,20 +139,13 @@ export class PropertiesView extends ItemView {
     const used = new Set<string>(BASE_KEYS);
     this.renderBase(this.section(el, "Fiche"), file, fm, type);
 
-    if (type && type.fields.length + type.endpoints.length > 0) {
+    if (type && type.fields.length > 0) {
       const section = this.section(el, `Propriétés · ${type.def.name}`);
-      const items = orderByTokens<{ token: string; field?: FieldDef; endpoint?: RelationEndpoint }>(
-        [...type.fields.map((f) => ({ token: f.token, field: f })), ...type.endpoints.map((e) => ({ token: e.token, endpoint: e }))],
-        type.fieldOrder,
-      );
-      for (const item of items) {
-        if (item.field) {
-          used.add(item.field.key);
-          this.renderField(section, file, item.field, fm[item.field.key]);
-        } else if (item.endpoint) {
-          used.add(item.endpoint.key);
-          this.renderRelation(section, file, item.endpoint);
-        }
+      // Ordre de `Fields` : champs hérités d'abord.
+      for (const field of type.fields) {
+        used.add(field.key);
+        if (field.kind === "relation") this.renderRelation(section, file, field);
+        else this.renderField(section, file, field, fm[field.key]);
       }
     }
 
@@ -257,29 +250,31 @@ export class PropertiesView extends ItemView {
   }
 
   private renderField(section: HTMLElement, file: TFile, field: FieldDef, value: unknown): void {
-    const cell = this.row(section, field.name, `${field.key} · ${field.kind}`);
+    const cell = this.row(section, field.name, `${field.key} · ${field.kind}${field.multiple ? " · liste" : ""}`);
     const commit = (v: unknown) => this.setProperty(field.key, v);
+    const read = readValue(field, value);
+    if (read.state === "invalid") cell.createDiv({ cls: "flat-mind-warning", text: `Valeur conservée mais invalide : ${read.reason}.` });
     switch (field.kind) {
       case "number":
-        return numberControl(cell, value, commit);
-      case "checkbox":
-        return checkboxControl(cell, value, commit);
+        if (!field.multiple) return numberControl(cell, value, commit);
+        break;
+      case "bool":
+        if (!field.multiple) return checkboxControl(cell, value, commit);
+        break;
       case "select":
         return selectControl(cell, field, value, commit);
       case "datetime":
+        if (field.multiple) return datetimeListControl(cell, value, commit);
         datetimeInput(cell, value, commit);
         return;
-      case "datetime-list":
-        return datetimeListControl(cell, value, commit);
-      default:
-        textControl(cell, Array.isArray(value) ? value.join(", ") : value, commit);
     }
+    textControl(cell, Array.isArray(value) ? value.join(", ") : value, commit);
   }
 
-  private renderRelation(section: HTMLElement, file: TFile, e: RelationEndpoint): void {
+  private renderRelation(section: HTMLElement, file: TFile, e: FieldDef): void {
     const notes = this.module.notes;
     const sync = this.module.types.relations;
-    const hint = e.inverseKey ? `${e.key} · inverse écrit dans ${e.inverseKey}` : `${e.key} · sans inverse`;
+    const hint = e.inverse ? `${e.key} · inverse écrit dans ${e.inverse}` : `${e.key} · sans inverse`;
     const cell = this.row(section, e.name, hint);
     const chips = cell.createDiv({ cls: "flat-mind-chips" });
     for (const { raw, file: target } of sync.values(file, e)) {
@@ -291,11 +286,11 @@ export class PropertiesView extends ItemView {
         !target,
       );
     }
-    if (e.inverseKey) chips.createSpan({ cls: "flat-mind-hint", text: "⇄" });
+    if (e.inverse) chips.createSpan({ cls: "flat-mind-hint", text: "⇄" });
     iconButton(cell, "plus", "Ajouter une cible", async () => {
       const existing = new Set(sync.values(file, e).map((v) => v.file?.path));
       const candidates = this.module.types.registry
-        .compatibleNotes(e.targetTypePath)
+        .compatibleNotes(e.targetPath)
         .filter((f) => f !== file && !existing.has(f.path));
       const target = await chooseNote(this.app, notes, candidates, e.name);
       if (target) await sync.addTarget(file, e, target);
@@ -326,14 +321,12 @@ export class PropertiesView extends ItemView {
       if (chosen) await this.setProperty("Template", notes.linkTo(chosen, file.path));
     });
 
-    const childCell = this.row(section, "ChildType", "Type proposé aux enfants de cette note");
-    renderValue(this.app, notes, childCell, fm.ChildType, file.path);
-
     const fieldsCell = this.row(section, "Champs");
     const list = fieldsCell.createEl("ul", { cls: "flat-mind-value-list" });
     for (const f of resolved.fields) {
       const li = list.createEl("li");
-      li.appendText(`${f.name} · ${f.kind}`);
+      const target = f.kind === "relation" && f.targetPath ? ` → ${types.registry.current.defs.get(f.targetPath)?.name ?? "?"}` : "";
+      li.appendText(`${f.name} · ${f.kind}${f.multiple ? " (liste)" : ""}${target}${f.inverse ? " ⇄" : ""}`);
       if (f.ownerPath !== file.path) li.createSpan({ cls: "flat-mind-hint", text: ` (hérité de ${types.registry.current.defs.get(f.ownerPath)?.name})` });
       else
         iconButton(li, "trash", "Supprimer la définition", async () => {
@@ -343,12 +336,6 @@ export class PropertiesView extends ItemView {
             data.Fields = toList(data.Fields).filter((x) => (x as Record<string, unknown>)?.Key !== f.key);
           });
         });
-    }
-    const relCell = this.row(section, "Relations");
-    const rels = relCell.createEl("ul", { cls: "flat-mind-value-list" });
-    for (const e of resolved.endpoints) {
-      const target = e.targetTypePath ? types.registry.current.defs.get(e.targetTypePath)?.name : "—";
-      rels.createEl("li", { text: `${e.name} → ${target}${e.inverseKey ? " ⇄" : ""}` });
     }
     const actions = section.createDiv({ cls: "flat-mind-row-actions" });
     actions.createEl("button", { text: "Ajouter un champ" }).addEventListener("click", () => new AddFieldModal(this.app, types, file).open());
@@ -383,7 +370,7 @@ export class PropertiesView extends ItemView {
       });
       return;
     }
-    // Objets (ex. Layout d'une ancienne définition) : lecture seule.
+    // Objets : lecture seule.
     renderValue(this.app, this.module.notes, cell, value, this.file?.path ?? "");
   }
 }

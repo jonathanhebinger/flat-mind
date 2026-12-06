@@ -1,7 +1,7 @@
 import { App, Notice, TFile } from "obsidian";
 import { parseLink, toList } from "../core/links";
 import type { NoteService } from "../core/notes";
-import type { RelationEndpoint } from "./model";
+import type { FieldDef } from "./model";
 import type { TypeRegistry } from "./registry";
 import { addLinkValue, diffSets, removeLinkValue } from "./relations";
 
@@ -38,8 +38,9 @@ export class RelationSync {
     for (const file of this.notes.markdownFiles()) this.state.set(file.path, this.snapshot(file));
   }
 
-  endpointsOf(file: TFile): RelationEndpoint[] {
-    return this.registry.typeOf(file).type?.endpoints ?? [];
+  /** Champs de relation du type de la note. */
+  endpointsOf(file: TFile): FieldDef[] {
+    return this.registry.typeOf(file).type?.fields.filter((f) => f.kind === "relation") ?? [];
   }
 
   private snapshot(file: TFile): Snapshot {
@@ -48,7 +49,7 @@ export class RelationSync {
     const missing = new Map<string, Set<string>>();
     for (const e of this.endpointsOf(file)) {
       const { files, missing: absent } = this.notes.resolveList(fm?.[e.key], file.path);
-      if (e.inverseKey) targets.set(e.key, new Set(files.map((f) => f.path)));
+      if (e.inverse) targets.set(e.key, new Set(files.map((f) => f.path)));
       missing.set(e.key, new Set(absent));
     }
     return { targets, missing };
@@ -84,7 +85,7 @@ export class RelationSync {
       for (const value of newlyMissing) {
         report.failures.push(`${e.name} : cible introuvable « ${value} ».`);
       }
-      if (!e.inverseKey) continue;
+      if (!e.inverse) continue;
       const { added, removed } = diffSets(previous.targets.get(e.key), next.targets.get(e.key) ?? new Set());
       for (const path of added) await this.applyInverse(file, e, path, true, report);
       for (const path of removed) await this.applyInverse(file, e, path, false, report);
@@ -95,17 +96,17 @@ export class RelationSync {
     return report;
   }
 
-  private async applyInverse(source: TFile, e: RelationEndpoint, targetPath: string, add: boolean, report: SyncReport): Promise<void> {
+  private async applyInverse(source: TFile, e: FieldDef, targetPath: string, add: boolean, report: SyncReport): Promise<void> {
     const target = this.notes.fileByPath(targetPath);
-    if (!target || !e.inverseKey) return;
+    if (!target || !e.inverse) return;
     const targetType = this.registry.typeOf(target).type?.def.path ?? null;
-    if (add && !this.registry.current.isCompatible(targetType, e.targetTypePath)) {
+    if (add && !this.registry.current.isCompatible(targetType, e.targetPath)) {
       report.failures.push(
         `« ${this.notes.displayName(target)} » n'est pas du type attendu pour ${e.name} : lien inverse non écrit.`,
       );
       return;
     }
-    const inverseKey = e.inverseKey;
+    const inverseKey = e.inverse;
     const matches = (v: unknown) => this.notes.resolve(v, target.path)?.path === source.path;
     const current = this.notes.frontmatter(target)?.[inverseKey];
     const present = toList(current).some(matches);
@@ -136,15 +137,18 @@ export class RelationSync {
     }
   }
 
-  /** Ajoute une cible à une relation de la note (sans doublon). L'inverse suit via onChanged. */
-  async addTarget(source: TFile, e: RelationEndpoint, target: TFile): Promise<boolean> {
+  /**
+   * Ajoute une cible à une relation de la note (sans doublon). La valeur reste une liste ; sans
+   * `Multiple`, le nouveau lien remplace l'ancien. L'inverse suit via onChanged.
+   */
+  async addTarget(source: TFile, e: FieldDef, target: TFile): Promise<boolean> {
     let changed = false;
     const matches = (v: unknown) => this.notes.resolve(v, source.path)?.path === target.path;
     await this.app.fileManager.processFrontMatter(source, (fm: Record<string, unknown>) => {
       const value = fm[e.key];
       let next: unknown;
-      if (e.cardinality === "one") {
-        next = toList(value).some(matches) ? value : this.notes.linkTo(target, source.path);
+      if (!e.multiple) {
+        next = toList(value).some(matches) ? value : [this.notes.linkTo(target, source.path)];
       } else {
         next = addLinkValue(value, this.notes.linkTo(target, source.path), matches, "many");
       }
@@ -156,7 +160,7 @@ export class RelationSync {
     return changed;
   }
 
-  async removeTarget(source: TFile, e: RelationEndpoint, raw: unknown): Promise<boolean> {
+  async removeTarget(source: TFile, e: FieldDef, raw: unknown): Promise<boolean> {
     let changed = false;
     const target = this.notes.resolve(raw, source.path);
     const rawText = String(raw);
@@ -164,7 +168,7 @@ export class RelationSync {
       target ? this.notes.resolve(v, source.path)?.path === target.path : String(v) === rawText;
     await this.app.fileManager.processFrontMatter(source, (fm: Record<string, unknown>) => {
       const value = fm[e.key];
-      const next = removeLinkValue(value, matches, e.cardinality);
+      const next = removeLinkValue(value, matches, "many");
       if (next !== value) {
         fm[e.key] = next;
         changed = true;
@@ -182,7 +186,7 @@ export class RelationSync {
     for (const file of this.notes.markdownFiles()) {
       const fm = this.notes.frontmatter(file);
       for (const e of this.endpointsOf(file)) {
-        if (!e.inverseKey) continue;
+        if (!e.inverse) continue;
         for (const target of this.notes.resolveList(fm?.[e.key], file.path).files) {
           await this.applyInverse(file, e, target.path, true, report);
         }
@@ -193,7 +197,7 @@ export class RelationSync {
   }
 
   /** Valeurs brutes d'une relation, avec leur fichier résolu. */
-  values(file: TFile, e: RelationEndpoint): { raw: unknown; file: TFile | null }[] {
+  values(file: TFile, e: FieldDef): { raw: unknown; file: TFile | null }[] {
     const fm = this.notes.frontmatter(file);
     return toList(fm?.[e.key])
       .filter((v) => parseLink(v))

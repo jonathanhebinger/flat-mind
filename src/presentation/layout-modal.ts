@@ -1,24 +1,11 @@
 import { App, Modal, Notice, Setting, TFile } from "obsidian";
 import type { ResolvedType } from "../types/model";
 import { iconButton } from "./controls";
-import { availableTokens } from "./header";
+import { HeaderEntry, availableHeaderKeys, headerEntries } from "./header";
 
-interface Item {
-  id: string;
-  token: string;
-  label: string;
-  format: "inline" | "list";
-}
-
-function blockId(): string {
-  const c = globalThis.crypto as Crypto | undefined;
-  if (c?.randomUUID) return `block_${c.randomUUID()}`;
-  return `block_${Math.random().toString(16).slice(2)}${Date.now().toString(16)}`;
-}
-
-/** Choix et ordre des champs de l'en-tête d'un type ; écrit `Layout.Header` (Footer conservé). */
+/** Choix et ordre des clés de l'en-tête d'un type ; écrit `Header` dans la note de type. */
 export class LayoutModal extends Modal {
-  private items: Item[];
+  private items: HeaderEntry[];
   private listEl!: HTMLElement;
   private availableEl!: HTMLElement;
 
@@ -29,21 +16,15 @@ export class LayoutModal extends Modal {
     private typeName: string,
   ) {
     super(app);
-    const available = availableTokens(type);
-    const source = type.layout?.header ?? [];
-    this.items = source
-      .map((i) => {
-        const a = available.find((x) => x.token === i.token);
-        return { id: i.id, token: i.token, label: a?.label ?? `${i.token} (inconnu)`, format: i.format };
-      });
+    this.items = headerEntries(type);
   }
 
   override onOpen(): void {
     this.titleEl.setText(`En-tête · ${this.typeName}`);
-    if (this.type.layoutOwner && this.type.layoutOwner.path !== this.typeFile.path) {
+    if (this.type.headerOwner && this.type.headerOwner.path !== this.typeFile.path) {
       this.contentEl.createEl("p", {
         cls: "setting-item-description",
-        text: `Disposition actuellement héritée de « ${this.type.layoutOwner.name} ». L'enregistrer ici crée une disposition propre à ce type.`,
+        text: `En-tête actuellement hérité de « ${this.type.headerOwner.name} ». L'enregistrer ici crée un en-tête propre à ce type.`,
       });
     }
     this.contentEl.createEl("h4", { text: "Affichés, dans l'ordre" });
@@ -59,25 +40,21 @@ export class LayoutModal extends Modal {
     this.items.forEach((item, index) => {
       const row = this.listEl.createDiv({ cls: "flat-mind-layout-row" });
       row.createSpan({ cls: "flat-mind-layout-label", text: item.label });
-      const format = row.createEl("select");
-      for (const f of ["inline", "list"] as const) format.createEl("option", { value: f, text: f === "inline" ? "en ligne" : "liste" });
-      format.value = item.format;
-      format.addEventListener("change", () => (item.format = format.value as Item["format"]));
       iconButton(row, "arrow-up", "Monter", () => this.move(index, -1));
       iconButton(row, "arrow-down", "Descendre", () => this.move(index, 1));
-      iconButton(row, "x", "Masquer", () => {
+      iconButton(row, "x", "Retirer", () => {
         this.items.splice(index, 1);
         this.refresh();
       });
     });
-    if (this.items.length === 0) this.listEl.createDiv({ cls: "flat-mind-empty", text: "Aucun champ : pas d'en-tête." });
+    if (this.items.length === 0) this.listEl.createDiv({ cls: "flat-mind-empty", text: "Aucune clé : pas d'en-tête." });
     this.availableEl.empty();
-    for (const a of availableTokens(this.type)) {
-      if (this.items.some((i) => i.token === a.token)) continue;
+    for (const a of availableHeaderKeys(this.type)) {
+      if (this.items.some((i) => i.key === a.key)) continue;
       const row = this.availableEl.createDiv({ cls: "flat-mind-layout-row" });
       row.createSpan({ cls: "flat-mind-layout-label", text: a.label });
       iconButton(row, "plus", "Afficher", () => {
-        this.items.push({ id: blockId(), token: a.token, label: a.label, format: "inline" });
+        this.items.push(a);
         this.refresh();
       });
     }
@@ -94,18 +71,12 @@ export class LayoutModal extends Modal {
   private async save(): Promise<void> {
     try {
       await this.app.fileManager.processFrontMatter(this.typeFile, (fm: Record<string, unknown>) => {
-        const current = fm.Layout && typeof fm.Layout === "object" && !Array.isArray(fm.Layout) ? (fm.Layout as Record<string, unknown>) : {};
-        fm.Layout = {
-          ...current,
-          Version: current.Version ?? 3,
-          Header: this.items.map((i) => ({ id: i.id, Kind: "prop", Token: i.token, Format: i.format })),
-          Footer: current.Footer ?? [],
-        };
+        fm.Header = this.items.map((i) => i.key);
       });
       this.close();
     } catch (error) {
       console.error(error);
-      new Notice("Enregistrement de la disposition impossible.");
+      new Notice("Enregistrement de l'en-tête impossible.");
     }
   }
 }

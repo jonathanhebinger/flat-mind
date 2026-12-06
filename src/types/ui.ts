@@ -2,7 +2,7 @@ import { App, Modal, Notice, Setting, TFile } from "obsidian";
 import { sortByName } from "../core/notes";
 import { chooseNote } from "../ui/suggest";
 import { FIELD_KINDS, FieldKind } from "./model";
-import type { TypesModule } from "./module";
+import type { FieldSpec, TypesModule } from "./module";
 
 /** Création d'une fiche : titre, type proposé par le contexte (modifiable), parents. */
 export class CreateNoteModal extends Modal {
@@ -111,12 +111,9 @@ export class CreateNoteModal extends Modal {
   }
 }
 
-/** Ajout d'un champ à une note de type. */
+/** Ajout d'un champ à une note de type (les relations ont leur propre fenêtre). */
 export class AddFieldModal extends Modal {
-  private name = "";
-  private kind: FieldKind = "text";
-  private options = "";
-  private multiple = false;
+  private spec: FieldSpec = { name: "", kind: "text", values: [], multiple: false, multiline: false, url: false };
 
   constructor(
     app: App,
@@ -128,30 +125,40 @@ export class AddFieldModal extends Modal {
 
   override onOpen(): void {
     const { contentEl } = this;
+    const spec = this.spec;
     this.titleEl.setText(`Ajouter un champ à « ${this.module.typeLabel(this.typeFile)} »`);
-    new Setting(contentEl).setName("Nom").addText((t) => t.onChange((v) => (this.name = v)));
-    let optionsSetting: Setting;
+    new Setting(contentEl).setName("Libellé").addText((t) => t.onChange((v) => (spec.name = v)));
+    let valuesSetting: Setting;
+    let textSetting: Setting;
     new Setting(contentEl).setName("Type de champ").addDropdown((d) => {
-      for (const k of FIELD_KINDS) d.addOption(k.kind, k.label);
-      d.setValue(this.kind).onChange((v) => {
-        this.kind = v as FieldKind;
-        optionsSetting.settingEl.toggle(this.kind === "select");
+      for (const k of FIELD_KINDS) if (k.kind !== "relation") d.addOption(k.kind, k.label);
+      d.setValue(spec.kind).onChange((v) => {
+        spec.kind = v as FieldKind;
+        valuesSetting.settingEl.toggle(spec.kind === "select");
+        textSetting.settingEl.toggle(spec.kind === "text");
       });
     });
-    optionsSetting = new Setting(contentEl)
-      .setName("Valeurs possibles")
-      .setDesc("Séparées par des virgules.")
-      .addText((t) => t.onChange((v) => (this.options = v)))
-      .addToggle((t) => t.setTooltip("Choix multiple").onChange((v) => (this.multiple = v)));
-    optionsSetting.settingEl.toggle(false);
+    valuesSetting = new Setting(contentEl)
+      .setName("Choix autorisés")
+      .setDesc("Séparés par des virgules.")
+      .addText((t) => t.onChange((v) => (spec.values = v.split(",").map((s) => s.trim()).filter(Boolean))));
+    valuesSetting.settingEl.toggle(false);
+    textSetting = new Setting(contentEl)
+      .setName("Texte")
+      .addToggle((t) => t.setTooltip("Plusieurs lignes").onChange((v) => (spec.multiline = v)))
+      .addToggle((t) => t.setTooltip("URL").onChange((v) => (spec.url = v)));
+    new Setting(contentEl)
+      .setName("Plusieurs valeurs")
+      .setDesc("La valeur s'écrit en liste YAML.")
+      .addToggle((t) => t.onChange((v) => (spec.multiple = v)));
     new Setting(contentEl).addButton((b) =>
       b
         .setButtonText("Ajouter")
         .setCta()
         .onClick(async () => {
-          if (!this.name.trim()) return new Notice("Indiquez un nom.");
-          const values = this.options.split(",").map((s) => s.trim()).filter(Boolean);
-          await this.module.addField(this.typeFile, this.name.trim(), this.kind, values, this.multiple);
+          if (!spec.name.trim()) return new Notice("Indiquez un libellé.");
+          if (spec.kind === "select" && spec.values.length === 0) return new Notice("Indiquez au moins un choix.");
+          await this.module.addField(this.typeFile, { ...spec, name: spec.name.trim() });
           this.close();
         }),
     );
@@ -237,16 +244,14 @@ export class NewTypeModal extends Modal {
     this.titleEl.setText("Nouveau type");
     new Setting(contentEl).setName("Nom").addText((t) => t.onChange((v) => (this.name = v)));
     const types = sortByName(this.module.registry.typeFiles(), (f) => this.module.typeLabel(f));
-    new Setting(contentEl).setName("Étend").addDropdown((d) => {
-      d.addOption("", "(aucun)");
-      for (const t of types) d.addOption(t.path, this.module.typeLabel(t));
-      const base = types.find((t) => /^File\b/.test(t.basename));
-      if (base) {
-        d.setValue(base.path);
-        this.extendsPath = base.path;
-      }
-      d.onChange((v) => (this.extendsPath = v));
-    });
+    new Setting(contentEl)
+      .setName("Étend")
+      .setDesc("Seulement pour partager des champs avec un autre type.")
+      .addDropdown((d) => {
+        d.addOption("", "(aucun)");
+        for (const t of types) d.addOption(t.path, this.module.typeLabel(t));
+        d.onChange((v) => (this.extendsPath = v));
+      });
     new Setting(contentEl).addButton((b) =>
       b
         .setButtonText("Créer")

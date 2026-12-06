@@ -1,8 +1,7 @@
 import { Notice, TFile } from "obsidian";
 import { FeatureModule } from "../core/module";
-import { ParentService } from "../explorer/parents";
 import type { TypesModule } from "../types/module";
-import { renderHeader, resolveHeader } from "./header";
+import { headerEntries, renderHeader } from "./header";
 import { LayoutModal } from "./layout-modal";
 import { PROPERTIES_VIEW, PropertiesView } from "./panel";
 
@@ -33,31 +32,14 @@ export class PresentationModule extends FeatureModule {
         return true;
       },
     });
-    const parents = new ParentService(this.app, this.notes);
     const unregister = this.plugin.decorations.addProvider("header", {
       order: 10,
       render: (file, el) => {
         const types = this.plugin.module("types");
         if (!types) return;
         const { type } = types.registry.typeOf(file);
-        if (!type?.layout) return;
-        const entries = resolveHeader(type.layout.header, type);
-        let children: TFile[] | null = null;
-        renderHeader(
-          this.app,
-          this.notes,
-          el,
-          file,
-          entries,
-          () => {
-            if (!children) {
-              const h = parents.build();
-              children = h.childrenOf(file.path).map((p) => this.notes.fileByPath(p)).filter((f): f is TFile => !!f);
-            }
-            return children;
-          },
-          () => void this.openPanel(),
-        );
+        if (!type || type.header.length === 0) return;
+        renderHeader(this.app, this.notes, el, file, headerEntries(type), () => void this.openPanel());
       },
     });
     this.register(unregister);

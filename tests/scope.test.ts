@@ -92,11 +92,10 @@ describe("TASK-22 périmètre limité au dossier Flat Mind", () => {
     expect(plugin.isTemplate("Système/Templates/Jour.md")).toBe(false);
   }, 10000);
 
-  it.skipIf(!hasRealVault)("copie du coffre réel déplacée à la main : deux branches, fichiers techniques exclus", async () => {
-    const technical = /^(AGENTS|CLAUDE|SKILL|CALLOUTS|EMBEDS|EXAMPLES|FUNCTIONS_REFERENCE|PROPERTIES|research-memo)\.md$|^copilot\//;
-    const vault = loadVault(REAL_VAULT);
-    const moved: Record<string, string> = {};
-    for (const [path, content] of Object.entries(vault)) moved[technical.test(path) ? path : `${ROOT}/${path}`] = content;
+  it.skipIf(!hasRealVault)("coffre réel déplacé à la main : deux branches, fichiers techniques exclus", async () => {
+    const moved = loadVault(REAL_VAULT);
+    const technical = Object.keys(moved).filter((p) => !p.startsWith(ROOT + "/"));
+    expect(technical).toContain("AGENTS.md");
     const { rows, reveal, module } = await openExplorer(moved, {});
     const h = module.hierarchy;
     expect(h.paths.every((p) => p.startsWith(ROOT + "/"))).toBe(true);
@@ -105,6 +104,6 @@ describe("TASK-22 périmètre limité au dossier Flat Mind", () => {
     expect(parents.length).toBeGreaterThanOrEqual(2);
     for (const parent of parents) reveal(path, parent);
     expect(rows(path)).toHaveLength(parents.length);
-    for (const tech of Object.keys(moved).filter((p) => technical.test(p))) expect(rows(tech)).toHaveLength(0);
+    for (const tech of technical) expect(rows(tech)).toHaveLength(0);
   });
 });
