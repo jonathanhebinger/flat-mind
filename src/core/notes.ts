@@ -1,14 +1,53 @@
-import { App, TFile } from "obsidian";
+import { App, TFile, normalizePath } from "obsidian";
 import { formatWikilink, parseLink, splitBasename, toList } from "./links";
 
 export type Frontmatter = Record<string, unknown>;
 
-/** Accès commun aux notes : frontmatter, titres, résolution de liens et identifiants. */
-export class NoteService {
-  constructor(private app: App) {}
+/** Normalise un chemin de dossier relatif au coffre : sans barre initiale ni finale, "" pour la racine. */
+export function cleanFolder(folder: string): string {
+  const trimmed = folder.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  return trimmed ? normalizePath(trimmed) : "";
+}
 
+/**
+ * Accès commun aux notes : frontmatter, titres, résolution de liens et identifiants.
+ * Tout est limité au périmètre Flat Mind : le dossier racine et ses sous-dossiers.
+ */
+export class NoteService {
+  /** @param rootFolder dossier racine de Flat Mind, relu à chaque appel ("" = tout le coffre). */
+  constructor(
+    private app: App,
+    private rootFolder: () => string = () => "",
+  ) {}
+
+  /** Dossier racine du périmètre, normalisé ("" = tout le coffre). */
+  root(): string {
+    return cleanFolder(this.rootFolder());
+  }
+
+  /** Vrai si le chemin est dans le dossier racine ou l'un de ses sous-dossiers. Ne lit aucune métadonnée. */
+  inScope(path: string): boolean {
+    const root = this.root();
+    return !root || path.startsWith(root + "/");
+  }
+
+  /** Chemin dans le coffre d'un chemin relatif au dossier racine. */
+  scopedPath(relative: string): string {
+    const root = this.root();
+    const rel = cleanFolder(relative);
+    if (!root) return rel;
+    return rel ? `${root}/${rel}` : root;
+  }
+
+  /** Chemin relatif au dossier racine ; `path` doit être dans le périmètre. */
+  relativePath(path: string): string {
+    const root = this.root();
+    return root && path.startsWith(root + "/") ? path.slice(root.length + 1) : path;
+  }
+
+  /** Notes Markdown du périmètre. Le filtre porte sur le chemin, avant toute lecture du cache. */
   markdownFiles(): TFile[] {
-    return this.app.vault.getMarkdownFiles();
+    return this.app.vault.getMarkdownFiles().filter((f) => this.inScope(f.path));
   }
 
   frontmatter(file: TFile): Frontmatter | undefined {
@@ -37,13 +76,13 @@ export class NoteService {
 
   /**
    * Résout une valeur de frontmatter vers un fichier, comme Obsidian : lien [[…]] (alias compris),
-   * lien Markdown ou chemin de lien écrit en texte.
+   * lien Markdown ou chemin de lien écrit en texte. Une cible hors du périmètre n'est pas résolue.
    */
   resolve(value: unknown, sourcePath: string): TFile | null {
     const link = parseLink(value);
     if (!link) return null;
     const dest = this.app.metadataCache.getFirstLinkpathDest(link.linkpath, sourcePath);
-    return dest && dest.extension === "md" ? dest : null;
+    return dest && dest.extension === "md" && this.inScope(dest.path) ? dest : null;
   }
 
   /** Résout une liste de valeurs ; renvoie les fichiers distincts et les valeurs non résolues. */

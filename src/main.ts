@@ -28,7 +28,7 @@ export default class FlatMindPlugin extends Plugin {
 
   override async onload(): Promise<void> {
     this.settings = mergeSettings(await this.loadData());
-    this.notes = new NoteService(this.app);
+    this.notes = new NoteService(this.app, () => this.settings.rootFolder);
     this.decorations = this.addChild(new DecorationService(this));
     this.addSettingTab(new FlatMindSettingTab(this.app, this));
     this.app.workspace.onLayoutReady(() => {
@@ -130,11 +130,22 @@ export default class FlatMindPlugin extends Plugin {
     await this.app.workspace.getLeaf(newLeaf ? "tab" : false).openFile(file);
   }
 
-  /** Vrai si le chemin est dans le dossier des templates. */
+  /** Vrai si le chemin est dans le dossier des templates (relatif au dossier Flat Mind). */
   isTemplate(path: string): boolean {
-    const folder = this.settings.templatesFolder.replace(/\/+$/, "");
-    if (folder && (path === folder || path.startsWith(folder + "/"))) return true;
+    if (this.settings.templatesFolder.trim()) {
+      const folder = this.notes.scopedPath(this.settings.templatesFolder);
+      if (path === folder || path.startsWith(folder + "/")) return true;
+    }
     const t = this.settings.journal.templates;
-    return [t.day, t.week, t.month, t.year].some((p) => p && (path === p || path === `${p}.md`));
+    return [t.day, t.week, t.month, t.year].some((p) => {
+      if (!p.trim()) return false;
+      const full = this.notes.scopedPath(p);
+      return path === full || path === `${full}.md`;
+    });
+  }
+
+  /** Relance les modules actifs après un changement de périmètre. */
+  restartAll(): void {
+    for (const id of [...this.active.keys()]) this.restartModule(id);
   }
 }

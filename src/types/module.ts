@@ -21,6 +21,7 @@ export class TypesModule extends FeatureModule {
 
     this.registerEvent(
       this.app.metadataCache.on("changed", (file) => {
+        if (!this.notes.inScope(file.path)) return;
         const wasType = this.registry.current.isType(file.path);
         this.registry.invalidate();
         if (wasType || this.registry.current.isType(file.path)) {
@@ -33,12 +34,14 @@ export class TypesModule extends FeatureModule {
     );
     this.registerEvent(
       this.app.vault.on("rename", (file: TAbstractFile, oldPath: string) => {
+        if (!this.notes.inScope(file.path) && !this.notes.inScope(oldPath)) return;
         this.registry.invalidate();
         this.relations.onRename(oldPath, file.path);
       }),
     );
     this.registerEvent(
       this.app.vault.on("delete", (file) => {
+        if (!this.notes.inScope(file.path)) return;
         this.registry.invalidate();
         this.relations.onDelete(file.path);
       }),
@@ -51,7 +54,7 @@ export class TypesModule extends FeatureModule {
       name: "Nouvelle fiche enfant de la note active…",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
-        if (!file || file.extension !== "md") return false;
+        if (!file || file.extension !== "md" || !this.notes.inScope(file.path)) return false;
         if (!checking) this.openCreateModal({ parents: [file] });
         return true;
       },
@@ -166,7 +169,7 @@ export class TypesModule extends FeatureModule {
   async createType(name: string, extendsFile: TFile | null): Promise<TFile | null> {
     const meta = this.registry.metaType();
     const id = this.notes.nextId();
-    const folder = this.plugin.settings.types.newNoteFolder.replace(/^\/+|\/+$/g, "");
+    const folder = this.notes.scopedPath(this.plugin.settings.types.newNoteFolder);
     const path = normalizePath(`${folder ? folder + "/" : ""}${composeBasename(name, id)}.md`);
     // Parent habituel des types existants (ex. « Types »).
     const counts = new Map<string, number>();

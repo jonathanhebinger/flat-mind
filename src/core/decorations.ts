@@ -61,7 +61,8 @@ export class DecorationService extends Component {
     const hosts = this.hosts(view);
     for (const host of hosts) {
       let container = host.parent.querySelector<HTMLElement>(`:scope > .${CONTAINER_CLASS}`);
-      if (!file || this.providers.size === 0) {
+      // Hors du dossier Flat Mind : aucun bandeau.
+      if (!file || this.providers.size === 0 || !this.plugin.notes.inScope(file.path)) {
         container?.remove();
         continue;
       }

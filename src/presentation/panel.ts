@@ -119,6 +119,10 @@ export class PropertiesView extends ItemView {
       el.createDiv({ cls: "pane-empty", text: "Aucune note active." });
       return;
     }
+    if (!this.module.notes.inScope(file.path)) {
+      el.createDiv({ cls: "pane-empty", text: `« ${file.path} » est hors du dossier Flat Mind.` });
+      return;
+    }
     this.file = file;
     const notes = this.module.notes;
     const fm = notes.frontmatter(file) ?? {};

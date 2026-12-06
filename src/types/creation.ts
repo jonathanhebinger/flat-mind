@@ -26,7 +26,7 @@ export function pickTypeRule(
   return { typePath: null, reason: null };
 }
 
-/** Règle de dossier la plus précise qui couvre `folder` (sous-dossiers compris). */
+/** Règle de dossier la plus précise qui couvre `folder` (sous-dossiers compris ; chemins relatifs au dossier Flat Mind). */
 export function matchFolderRule(rules: FolderTypeRule[], folder: string): FolderTypeRule | null {
   const norm = (f: string) => f.replace(/^\/+|\/+$/g, "");
   const target = norm(folder);
@@ -107,7 +107,8 @@ export class NoteCreator {
   async create(options: CreateNoteOptions): Promise<TFile> {
     const name = options.name.trim();
     const id = this.notes.nextId();
-    const folder = options.folder.replace(/^\/+|\/+$/g, "");
+    // `options.folder` est relatif au dossier Flat Mind : la fiche reste dans le périmètre.
+    const folder = this.notes.scopedPath(options.folder);
     const path = normalizePath(`${folder ? folder + "/" : ""}${composeBasename(name, id)}.md`);
     if (this.app.vault.getAbstractFileByPath(path)) throw new Error(`« ${path} » existe déjà.`);
     if (folder && !this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder);

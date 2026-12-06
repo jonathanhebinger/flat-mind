@@ -61,7 +61,9 @@ export class TimestampsModule extends FeatureModule {
   }
 
   private tracked(file: TFile): boolean {
-    return file.extension === "md" && !this.plugin.isTemplate(file.path) && this.notes.isManaged(file);
+    return (
+      file.extension === "md" && this.notes.inScope(file.path) && !this.plugin.isTemplate(file.path) && this.notes.isManaged(file)
+    );
   }
 
   /** État de référence au démarrage : aucune écriture. */

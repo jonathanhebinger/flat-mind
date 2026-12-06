@@ -78,7 +78,13 @@ export class ExplorerView extends ItemView {
     this.treeEl.empty();
     const h = this.module.hierarchy;
     if (h.roots.length === 0) {
-      this.treeEl.createDiv({ cls: "pane-empty", text: "Aucune note." });
+      const root = this.module.notes.root();
+      this.treeEl.createDiv({
+        cls: "pane-empty",
+        text: root
+          ? `Aucune note dans « ${root} ». Déplacez-y vos notes depuis l'explorateur de fichiers d'Obsidian, ou changez le dossier Flat Mind dans les réglages.`
+          : "Aucune note.",
+      });
       return;
     }
     for (const root of h.roots) this.renderNode(root, [], this.treeEl);
@@ -200,7 +206,7 @@ export class ExplorerView extends ItemView {
     if (this.draggedPath) return this.draggedPath;
     const draggable = (this.app as any).dragManager?.draggable;
     const file = draggable?.file;
-    if (file instanceof TFile && file.extension === "md") return file.path;
+    if (file instanceof TFile && file.extension === "md" && this.module.notes.inScope(file.path)) return file.path;
     return null;
   }
 

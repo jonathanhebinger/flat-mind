@@ -2,8 +2,8 @@ import { ExplorerView } from "../src/explorer/view";
 import { settle, startPlugin } from "./helpers";
 
 /** Ouvre la vraie vue de l'explorateur (jsdom) sur un coffre en mémoire. */
-export async function openExplorer(seed: Record<string, string>) {
-  const ctx = await startPlugin(seed);
+export async function openExplorer(seed: Record<string, string>, settings?: any) {
+  const ctx = await startPlugin(seed, settings);
   const module = ctx.plugin.module("explorer")!;
   const view = new ExplorerView({ app: ctx.app } as any, module);
   ctx.app.workspace.getLeavesOfType = () => [{ view }];
@@ -21,7 +21,11 @@ export async function openExplorer(seed: Record<string, string>) {
     const h = module.hierarchy;
     const chain = [path];
     if (via) chain.unshift(via);
-    while (!h.roots.includes(chain[0])) chain.unshift(h.parentsOf(chain[0])[0]);
+    while (!h.roots.includes(chain[0])) {
+      const up = h.treeParentsOf(chain[0])[0];
+      if (!up) throw new Error(`Aucune branche visible vers ${path}`);
+      chain.unshift(up);
+    }
     for (let i = 0; i < chain.length - 1; i++) {
       const candidates = rows(chain[i]).filter((r) => branch(r) === (i === 0 ? null : chain[i - 1]));
       const row = candidates[0];

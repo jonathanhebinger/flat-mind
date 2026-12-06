@@ -33,7 +33,7 @@ export class IdentityModule extends FeatureModule {
   }
 
   private onChanged(file: TFile): void {
-    if (file.extension !== "md" || this.plugin.isTemplate(file.path)) return;
+    if (file.extension !== "md" || !this.notes.inScope(file.path) || this.plugin.isTemplate(file.path)) return;
     const known = this.names.has(file.path);
     const previous = this.names.get(file.path);
     const current = this.nameOf(file);

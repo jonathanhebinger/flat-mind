@@ -1,8 +1,11 @@
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, PluginSettingTab, Setting, debounce } from "obsidian";
 import type FlatMindPlugin from "./main";
 import { MODULES } from "./settings";
 
 export class FlatMindSettingTab extends PluginSettingTab {
+  /** Relance les modules une fois la saisie du dossier racine terminée. */
+  private restartSoon = debounce(() => this.plugin.restartAll(), 800, true);
+
   constructor(app: App, private plugin: FlatMindPlugin) {
     super(app, plugin);
   }
@@ -11,6 +14,20 @@ export class FlatMindSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     const s = this.plugin.settings;
     containerEl.empty();
+
+    new Setting(containerEl)
+      .setName("Dossier Flat Mind")
+      .setDesc(
+        "Seul dossier lu et modifié par Flat Mind, sous-dossiers compris : fiches, types, templates et journal. " +
+          "Les autres dossiers des réglages y sont relatifs. Les fichiers existants se déplacent à la main.",
+      )
+      .addText((t) =>
+        t.setValue(s.rootFolder).onChange(async (v) => {
+          s.rootFolder = v.trim();
+          await this.plugin.saveSettings();
+          this.restartSoon();
+        }),
+      );
 
     new Setting(containerEl).setName("Modules").setHeading();
     for (const info of MODULES) {
@@ -31,7 +48,7 @@ export class FlatMindSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("Types et création").setHeading();
     new Setting(containerEl)
       .setName("Dossier des nouvelles fiches")
-      .setDesc("Vide : racine du coffre.")
+      .setDesc("Relatif au dossier Flat Mind. Vide : le dossier Flat Mind lui-même.")
       .addText((t) =>
         t.setValue(s.types.newNoteFolder).onChange(async (v) => {
           s.types.newNoteFolder = v.trim();
@@ -40,7 +57,7 @@ export class FlatMindSettingTab extends PluginSettingTab {
       );
     new Setting(containerEl)
       .setName("Dossier des templates")
-      .setDesc("Les notes de ce dossier ne sont ni horodatées ni renommées.")
+      .setDesc("Relatif au dossier Flat Mind. Les notes de ce dossier ne sont ni horodatées ni renommées.")
       .addText((t) =>
         t.setValue(s.templatesFolder).onChange(async (v) => {
           s.templatesFolder = v.trim();
@@ -58,7 +75,7 @@ export class FlatMindSettingTab extends PluginSettingTab {
         .setName(`Règle de dossier ${index + 1}`)
         .addText((t) =>
           t
-            .setPlaceholder("Dossier")
+            .setPlaceholder("Dossier (relatif au dossier Flat Mind)")
             .setValue(rule.folder)
             .onChange(async (v) => {
               rule.folder = v.trim();
@@ -93,7 +110,7 @@ export class FlatMindSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("Journal").setHeading();
     new Setting(containerEl)
       .setName("Dossier du journal")
-      .setDesc("Toutes les notes de période sont créées directement dans ce dossier.")
+      .setDesc("Relatif au dossier Flat Mind. Toutes les notes de période sont créées directement dans ce dossier.")
       .addText((t) =>
         t.setValue(s.journal.folder).onChange(async (v) => {
           s.journal.folder = v.trim() || "☀️ Journal";
@@ -104,7 +121,7 @@ export class FlatMindSettingTab extends PluginSettingTab {
     for (const kind of ["day", "week", "month", "year"] as const) {
       new Setting(containerEl)
         .setName(labels[kind])
-        .setDesc("Chemin de la note template (vide : note vide).")
+        .setDesc("Chemin de la note template, relatif au dossier Flat Mind (vide : note vide).")
         .addText((t) =>
           t
             .setPlaceholder("Système/Templates/Journal quotidien")

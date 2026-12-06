@@ -23,7 +23,7 @@ export class ExplorerModule extends FeatureModule {
       name: "Ajouter un parent à la note active",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
-        if (!file || file.extension !== "md") return false;
+        if (!file || file.extension !== "md" || !this.notes.inScope(file.path)) return false;
         if (!checking) void this.pickParentFor(file);
         return true;
       },
@@ -36,7 +36,11 @@ export class ExplorerModule extends FeatureModule {
         view?.revealActive();
       },
     });
-    this.registerEvent(this.app.metadataCache.on("changed", () => this.rebuildSoon()));
+    this.registerEvent(
+      this.app.metadataCache.on("changed", (file) => {
+        if (this.notes.inScope(file.path)) this.rebuildSoon();
+      }),
+    );
     this.registerEvent(this.app.vault.on("create", () => this.rebuildSoon()));
     this.registerEvent(this.app.vault.on("delete", () => this.rebuildSoon()));
     this.registerEvent(this.app.vault.on("rename", () => this.rebuildSoon()));

@@ -8,6 +8,16 @@ Flat Mind est un plugin Obsidian pour naviguer dans des notes à plusieurs paren
 - `Name` est le titre affiché. Sa modification renomme aussi le fichier Markdown au format `<titre> · <id>.md` et met à jour les liens Obsidian. Le suffixe reste stable et correspond à `id`. La valeur `0` est réservée aux notes système créées par défaut et peut être partagée entre elles. Le lien vers le fichier distingue ces notes système. Les alias peuvent servir à la recherche par titre ou ancien titre.
 - `Créé le` contient l’horodatage de création. `Modifié le` est une liste chronologique qui conserve **tous** les horodatages de modification. Chaque modification de contenu observée, dans les propriétés ou le corps de la note, ajoute une entrée. L’écriture de l’historique lui-même ne crée pas d’entrée supplémentaire.
 
+## Dossier Flat Mind
+
+Flat Mind ne lit et ne modifie que les fichiers d’un seul dossier du coffre, `Flat Mind` par défaut, et de ses sous-dossiers. Ce dossier regroupe les fiches, les notes de type, les templates et le journal. Les fiches et les types peuvent y rester à plat. Le journal et les templates occupent des sous-dossiers. Les autres dossiers des réglages sont relatifs à ce dossier. Un fichier situé ailleurs, par exemple `AGENTS.md` ou un dossier d’outils, reste un fichier Obsidian ordinaire et n’apparaît dans aucune vue de Flat Mind. Un lien vers un tel fichier n’est pas résolu par Flat Mind et apparaît comme parent introuvable.
+
+Le plugin ne migre et ne déplace aucun fichier existant. Pour reprendre un coffre existant :
+
+1. Créer le dossier `Flat Mind`, ou choisir un autre dossier dans **Paramètres → Flat Mind → Dossier Flat Mind**.
+2. Dans l’explorateur de fichiers d’Obsidian, y déplacer les fiches et les notes de type. Déplacer aussi les templates, dans le sous-dossier réglé (`Système/Templates` par défaut), et le dossier du journal (`☀️ Journal`). Laisser dehors les fichiers techniques.
+3. Garder activée l’option Obsidian de mise à jour automatique des liens internes pendant le déplacement. Vérifier ensuite que les liens de `Parents` pointent toujours vers leurs notes. L’explorateur signale un parent introuvable par un avertissement.
+
 ## Modules activables
 
 | Module | Comportement attendu |
@@ -15,7 +25,7 @@ Flat Mind est un plugin Obsidian pour naviguer dans des notes à plusieurs paren
 | Explorateur | Affiche une arborescence à partir de `Parents`. La même note apparaît sous chacun de ses parents. La déposer sous un autre parent ajoute un lien à `Parents` et conserve les liens existants. L’explorateur fonctionne aussi avec des notes sans type. `ShowAtRoot: true` affiche aussi la note à la racine. `HiddenInTree: true` masque la note dans toutes ses occurrences, même si elle porte `ShowAtRoot`. Ses enfants restent sous leurs autres parents visibles, ou à la racine s’ils n’en ont pas. Le menu contextuel masque ou réaffiche une note. La barre d’outils affiche temporairement les notes masquées. |
 | Types et relations | Un type est enregistré par note. Un dossier ou un parent peut le préremplir à la création. Il reste stable après un déplacement ou un reclassement. Un type peut hériter des champs d’un autre type et utiliser un template. Les fiches incomplètes sont permises. |
 | Présentation | Le panneau latéral propose l’ensemble des propriétés à la consultation et à l’édition. L’en-tête de la note affiche les champs sélectionnés et ordonnés dans la disposition du type. Ce module s’appuie sur les types. |
-| Journal | Fonctionne sans l’explorateur ni les fiches documentaires. Les notes de jour, semaine, mois et année occupent un seul dossier `☀️ Journal`, à plat. Chaque type de période peut avoir son propre template. |
+| Journal | Fonctionne sans l’explorateur ni les fiches documentaires. Les notes de jour, semaine, mois et année occupent un seul sous-dossier `☀️ Journal` du dossier Flat Mind, à plat. Chaque type de période peut avoir son propre template. |
 
 ### Types de champs
 

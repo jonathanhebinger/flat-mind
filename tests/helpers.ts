@@ -6,7 +6,10 @@ export async function settle(rounds = 20): Promise<void> {
   for (let i = 0; i < rounds; i++) await new Promise((r) => setTimeout(r, 0));
 }
 
-export async function startPlugin(seed: Record<string, string>, settings: any = null) {
+/** Réglages des tests dont la fixture est à la racine du coffre : périmètre = tout le coffre. */
+export const WHOLE_VAULT = { rootFolder: "" };
+
+export async function startPlugin(seed: Record<string, string>, settings: any = WHOLE_VAULT) {
   (globalThis as any).window ??= globalThis;
   (globalThis as any).document ??= { querySelectorAll: () => [], activeElement: null };
   Notice.messages = [];

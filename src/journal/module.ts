@@ -127,7 +127,7 @@ export class JournalModule extends FeatureModule {
   }
 
   private async create(period: Period): Promise<TFile> {
-    const folder = normalizePath(this.plugin.settings.journal.folder);
+    const folder = this.notes.scopedPath(this.plugin.settings.journal.folder);
     if (!this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder);
     const id = this.notes.nextId();
     const path = normalizePath(`${folder}/${composeBasename(period.title, id)}.md`);
@@ -138,9 +138,10 @@ export class JournalModule extends FeatureModule {
     let body = "";
     const templatePath = this.plugin.settings.journal.templates[period.kind];
     if (templatePath) {
+      const scoped = this.notes.scopedPath(templatePath);
       const template =
-        this.notes.fileByPath(normalizePath(templatePath)) ??
-        this.notes.fileByPath(normalizePath(`${templatePath}.md`)) ??
+        this.notes.fileByPath(scoped) ??
+        this.notes.fileByPath(`${scoped}.md`) ??
         this.notes.resolve(templatePath, "");
       if (template) {
         const parsed = splitTemplate(await this.app.vault.read(template));

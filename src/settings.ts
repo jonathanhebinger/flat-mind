@@ -1,16 +1,18 @@
 import type { ModuleId, ModuleInfo } from "./core/module";
 
 export interface FolderTypeRule {
-  /** Dossier (chemin relatif au coffre) ; s'applique aussi aux sous-dossiers. */
+  /** Dossier (relatif au dossier Flat Mind) ; s'applique aussi aux sous-dossiers. */
   folder: string;
   /** Lien ou nom de la note de type. */
   type: string;
 }
 
 export interface FlatMindSettings {
+  /** Dossier racine de Flat Mind : seul périmètre lu et modifié par le plugin. Les autres dossiers y sont relatifs. */
+  rootFolder: string;
   modules: Record<ModuleId, boolean>;
   types: {
-    /** Dossier où sont créées les nouvelles fiches ("" = racine du coffre). */
+    /** Dossier où sont créées les nouvelles fiches ("" = dossier Flat Mind lui-même). */
     newNoteFolder: string;
     folderRules: FolderTypeRule[];
   };
@@ -57,6 +59,7 @@ export const MODULES: ModuleInfo[] = [
 ];
 
 export const DEFAULT_SETTINGS: FlatMindSettings = {
+  rootFolder: "Flat Mind",
   // Seuls les modules vérifiés sont actifs par défaut ; les autres s'activent dans les réglages.
   modules: {
     explorer: true,
@@ -77,6 +80,7 @@ export const DEFAULT_SETTINGS: FlatMindSettings = {
 export function mergeSettings(saved: Partial<FlatMindSettings> | null | undefined): FlatMindSettings {
   const s = saved ?? {};
   return {
+    rootFolder: typeof s.rootFolder === "string" ? s.rootFolder : DEFAULT_SETTINGS.rootFolder,
     modules: { ...DEFAULT_SETTINGS.modules, ...(s.modules ?? {}) },
     types: {
       ...DEFAULT_SETTINGS.types,
