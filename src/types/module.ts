@@ -8,7 +8,7 @@ import { TypeRegistry } from "./registry";
 import { FieldDraft, draftToYaml } from "./definitions";
 import { FieldDefinitionModal } from "./field-modal";
 import type { FieldDef } from "./model";
-import { CreateNoteModal, NewTypeModal, TypeReportModal } from "./ui";
+import { CreateInit, CreateNoteModal, NewTypeModal, TypeReportModal } from "./ui";
 import { TYPES_VIEW, TypesView } from "./view";
 
 export class TypesModule extends FeatureModule {
@@ -128,7 +128,7 @@ export class TypesModule extends FeatureModule {
     await ws.revealLeaf(leaf);
   }
 
-  openCreateModal(init: { parents?: TFile[]; name?: string; folder?: string; type?: TFile }): void {
+  openCreateModal(init: CreateInit): void {
     new CreateNoteModal(this.app, this, init, init.folder ?? this.plugin.settings.types.newNoteFolder).open();
   }
 

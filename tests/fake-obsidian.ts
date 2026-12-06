@@ -497,6 +497,17 @@ export class FuzzySuggestModal<T> extends Modal {
   getItems(): T[] {
     return [];
   }
+  instructions: { command: string; purpose: string }[] = [];
+  setInstructions(i: { command: string; purpose: string }[]): void {
+    this.instructions = i;
+  }
+  /** Recherche simplifiée : le texte de l'élément contient la requête, sans tenir compte de la casse. */
+  getSuggestions(query: string): { item: T; match: { score: number; matches: number[][] } }[] {
+    const q = query.trim().toLowerCase();
+    return this.getItems()
+      .filter((item) => (this as any).getItemText(item).toLowerCase().includes(q))
+      .map((item) => ({ item, match: { score: 0, matches: [] } }));
+  }
   /** Choix simulé d'un élément, comme un clic dans la liste. */
   choose(item: T): void {
     (this as any).onChooseItem(item, new MouseEvent("click"));

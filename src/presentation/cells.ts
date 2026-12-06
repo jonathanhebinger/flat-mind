@@ -7,7 +7,8 @@ import { ParentService, describeAddParent } from "../explorer/parents";
 import { CREATED_KEY, MODIFIED_KEY } from "../timestamps/history";
 import { CHILDREN_KEY, FieldDef, LayoutFormat } from "../types/model";
 import { readValue } from "../types/values";
-import { chooseNote } from "../ui/suggest";
+import { familyOf } from "../types/definitions";
+import { chooseNote, chooseOrCreateNote } from "../ui/suggest";
 import { chip, iconButton, renderValue } from "./controls";
 import { valueEditor } from "./inline-edit";
 import type { PresentationModule } from "./module";
@@ -161,8 +162,31 @@ export class PropertyCells {
     iconButton(cell, "plus", "Ajouter une cible", async () => {
       const existing = new Set(sync.values(file, e).map((v) => v.file?.path));
       const candidates = this.module.types.registry.compatibleNotes(e.targetPath).filter((f) => f !== file && !existing.has(f.path));
-      const target = await chooseNote(this.app, this.notes, candidates, e.name);
-      if (target) await sync.addTarget(file, e, target);
+      const chosen = await chooseOrCreateNote(this.app, this.notes, candidates, e.name);
+      if (!chosen) return;
+      if (chosen instanceof TFile) {
+        await sync.addTarget(file, e, chosen);
+        return;
+      }
+      // Cible absente : création par le parcours habituel, puis ajout à la relation d'origine.
+      this.createTarget(e, chosen.create);
+    });
+  }
+
+  /** Nouvelle fiche du type cible (ou d'un sous-type), liée à la relation une fois créée. */
+  private createTarget(e: FieldDef, name: string): void {
+    const types = this.module.types;
+    const model = types.registry.current;
+    const allowed = e.targetPath && model.isType(e.targetPath)
+      ? familyOf(model, e.targetPath).map((p) => this.notes.fileByPath(p)).filter((f): f is TFile => !!f)
+      : undefined;
+    const target = e.targetPath ? this.notes.fileByPath(e.targetPath) ?? undefined : undefined;
+    types.openCreateModal({
+      name,
+      type: allowed ? target : undefined,
+      allowedTypes: allowed,
+      open: false,
+      onCreated: (created) => types.relations.addTarget(this.file, e, created),
     });
   }
 

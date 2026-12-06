@@ -3,8 +3,25 @@ import { sortByName } from "../core/notes";
 import { chooseNote } from "../ui/suggest";
 import type { TypesModule } from "./module";
 
+export interface CreateInit {
+  parents?: TFile[];
+  folder?: string;
+  name?: string;
+  /** Type présélectionné. */
+  type?: TFile;
+  /** Types proposés, sans « (sans type) » : par exemple le type cible d'une relation et ses sous-types. */
+  allowedTypes?: TFile[];
+  /** Ouvrir la fiche créée (par défaut). */
+  open?: boolean;
+  /** Appelé avec la fiche créée, après sa création réussie. */
+  onCreated?: (file: TFile) => unknown;
+}
+
 /** Création d'une fiche : titre, type proposé par le contexte (modifiable), parents. */
 export class CreateNoteModal extends Modal {
+  private allowed: TFile[] | null;
+  private openAfter: boolean;
+  private onCreated: ((file: TFile) => unknown) | null;
   private name = "";
   private typePath: string | null = null;
   private typeTouched = false;
@@ -16,10 +33,13 @@ export class CreateNoteModal extends Modal {
   constructor(
     app: App,
     private module: TypesModule,
-    init: { parents?: TFile[]; folder?: string; name?: string; type?: TFile },
+    init: CreateInit,
     private folder: string,
   ) {
     super(app);
+    this.allowed = init.allowedTypes ?? null;
+    this.openAfter = init.open ?? true;
+    this.onCreated = init.onCreated ?? null;
     this.parents = [...(init.parents ?? [])];
     this.name = init.name ?? "";
     // Type imposé par le contexte (onglet des types) : la suggestion d'après les parents ne s'applique pas.
@@ -39,9 +59,9 @@ export class CreateNoteModal extends Modal {
       });
       setTimeout(() => t.inputEl.focus(), 0);
     });
-    const types = sortByName(this.module.registry.typeFiles(), (f) => this.module.typeLabel(f));
+    const types = sortByName(this.allowed ?? this.module.registry.typeFiles(), (f) => this.module.typeLabel(f));
     new Setting(contentEl).setName("Type").addDropdown((d) => {
-      d.addOption("", "(sans type)");
+      if (!this.allowed) d.addOption("", "(sans type)");
       for (const t of types) d.addOption(t.path, this.module.typeLabel(t));
       this.typeSelect = d.selectEl;
       d.onChange((v) => {
@@ -53,7 +73,7 @@ export class CreateNoteModal extends Modal {
     this.reasonEl = contentEl.createDiv({ cls: "setting-item-description flat-mind-reason" });
     if (this.typeTouched) {
       this.typeSelect.value = this.typePath ?? "";
-      this.reasonEl.setText("choisi depuis l'onglet des types");
+      this.reasonEl.setText(this.allowed ? "type cible de la relation" : "choisi depuis l'onglet des types");
     }
     const parentsSetting = new Setting(contentEl).setName("Parents");
     parentsSetting.addButton((b) =>
@@ -108,7 +128,8 @@ export class CreateNoteModal extends Modal {
         stampCreation: this.module.plugin.isEnabled("timestamps"),
       });
       this.close();
-      await this.module.plugin.openFile(file);
+      await this.onCreated?.(file);
+      if (this.openAfter) await this.module.plugin.openFile(file);
     } catch (error) {
       new Notice(`Création impossible : ${(error as Error).message}`);
     }

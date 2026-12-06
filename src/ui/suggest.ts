@@ -33,6 +33,82 @@ export class NoteSuggestModal extends FuzzySuggestModal<TFile> {
   }
 }
 
+/** Suggestion de création : le texte saisi devient le titre d'une nouvelle fiche. */
+export interface CreateChoice {
+  create: string;
+}
+
+const isCreate = (item: TFile | CreateChoice): item is CreateChoice => !(item instanceof TFile) && typeof (item as CreateChoice).create === "string";
+
+/**
+ * Choix d'une note, ou création d'une fiche portant le texte recherché : l'entrée
+ * « Créer « … » » suit toujours les résultats dès que la recherche n'est pas vide.
+ */
+export class NoteOrCreateSuggestModal extends FuzzySuggestModal<TFile | CreateChoice> {
+  constructor(
+    app: App,
+    private notes: NoteService,
+    private candidates: TFile[],
+    private onChoose: (item: TFile | CreateChoice) => void,
+    placeholder = "Choisir ou créer une note…",
+  ) {
+    super(app);
+    this.setPlaceholder(placeholder);
+    this.setInstructions([
+      { command: "↑↓", purpose: "parcourir" },
+      { command: "↵", purpose: "choisir, ou créer la fiche en dernière ligne" },
+      { command: "échap", purpose: "annuler" },
+    ]);
+  }
+
+  getItems(): (TFile | CreateChoice)[] {
+    return this.candidates;
+  }
+
+  getItemText(item: TFile | CreateChoice): string {
+    if (isCreate(item)) return item.create;
+    const name = this.notes.displayName(item);
+    return name === item.basename ? name : `${name} (${item.basename})`;
+  }
+
+  override getSuggestions(query: string): FuzzyMatch<TFile | CreateChoice>[] {
+    const results = super.getSuggestions(query);
+    const text = query.trim();
+    if (text) results.push({ item: { create: text }, match: { score: 0, matches: [] } });
+    return results;
+  }
+
+  override renderSuggestion(match: FuzzyMatch<TFile | CreateChoice>, el: HTMLElement): void {
+    const item = match.item;
+    if (isCreate(item)) {
+      el.addClass("flat-mind-suggest-create");
+      el.createDiv({ text: `Créer « ${item.create} »…` });
+      el.createDiv({ cls: "flat-mind-suggest-path", text: "Nouvelle fiche" });
+      return;
+    }
+    el.createDiv({ text: this.notes.displayName(item) });
+    el.createDiv({ cls: "flat-mind-suggest-path", text: item.path });
+  }
+
+  onChooseItem(item: TFile | CreateChoice): void {
+    this.onChoose(item);
+  }
+}
+
+/** Comme chooseNote, avec la création proposée : renvoie la note choisie, le texte à créer, ou null. */
+export function chooseOrCreateNote(app: App, notes: NoteService, candidates: TFile[], placeholder?: string): Promise<TFile | CreateChoice | null> {
+  return new Promise((resolve) => {
+    let chosen: TFile | CreateChoice | null = null;
+    const modal = new NoteOrCreateSuggestModal(app, notes, candidates, (item) => (chosen = item), placeholder);
+    const close = modal.onClose.bind(modal);
+    modal.onClose = () => {
+      close();
+      setTimeout(() => resolve(chosen), 0);
+    };
+    modal.open();
+  });
+}
+
 export function chooseNote(app: App, notes: NoteService, candidates: TFile[], placeholder?: string): Promise<TFile | null> {
   return new Promise((resolve) => {
     let chosen: TFile | null = null;
