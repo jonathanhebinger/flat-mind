@@ -24,7 +24,7 @@ Une fiche est une note Markdown du dossier Flat Mind. Son frontmatter porte :
 | Clé | Contenu |
 | --- | --- |
 | `id` | Identifiant stable en base 36 majuscule, par exemple `55`. Le plugin l'attribue à la création, unique et supérieur aux identifiants existants. Il ne change plus ensuite. |
-| `Name` | Titre affiché. Le fichier s'appelle `<Name> · <id>.md`. Modifier `Name` renomme le fichier et met à jour les liens Obsidian. |
+| `Name` | Titre affiché. Le fichier s'appelle `<Name> · <id>.md`. Modifier `Name` renomme le fichier en gardant `id` et le suffixe. Obsidian met à jour les liens vers la note si le réglage *Fichiers et liens › Mettre à jour automatiquement les liens internes* est actif ; le plugin met en plus à jour le titre affiché des liens de frontmatter `[[…\|ancien titre]]`. Les liens du corps gardent leur texte. Un `Name` vide, contenant `\ / : * ? " < > \| # ^ [ ]` ou déjà pris par un autre fichier est refusé : un message s'affiche et l'ancien `Name` est rétabli. |
 | `aliases` | Le titre courant, maintenu par le plugin pour la recherche et les liens écrits à la main. |
 | `Type` | Lien vers la note de type, par exemple `"[[Citation · 52\|Citation]]"`. Absent : note sans type, que l'explorateur affiche comme les autres. |
 | `Parents` | Liste de liens vers les notes parents. C'est la seule source de la hiérarchie. Absente ou vide : note sans parent. |
@@ -235,7 +235,7 @@ Le script ne touche qu'à `Fields`, `Relations`, `FieldOrder` et aux jetons de `
 - **Préremplissage du type à la création.** Le premier parent, dans l'ordre de `Parents`, qui propose un type l'emporte. À défaut, la règle de dossier la plus précise s'applique.
 - **Notes de semaine, de mois et d'année.** Elles affichent les liens vers les notes de la période. Ces liens sont calculés à l'affichage et ne sont jamais écrits dans le fichier.
 - **Anciens chemins du journal et horodatages.** Reprise manuelle, sans code de compatibilité dans le plugin (TASK-14 et TASK-17).
-- **Alias.** `aliases` ne contient que le titre courant ; un renommage remplace l'ancien titre.
+- **Alias.** Un renommage remplace l'ancien titre par le nouveau, à la même place dans `aliases`. L'ancien titre n'est pas conservé ; les alias ajoutés à la main restent.
 
 ## Développement
 
