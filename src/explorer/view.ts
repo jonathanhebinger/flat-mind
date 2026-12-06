@@ -1,5 +1,6 @@
 import { ItemView, Menu, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import type { ExplorerModule } from "./module";
+import { setHiddenInTree } from "./parents";
 
 export const EXPLORER_VIEW = "flat-mind-explorer";
 const DRAG_MIME = "application/x-flat-mind-path";
@@ -43,16 +44,31 @@ export class ExplorerView extends ItemView {
       this.render();
     });
     this.toolbarButton(toolbar, "locate-fixed", "Révéler la note active", () => this.revealActive());
+    const hiddenBtn = this.toolbarButton(toolbar, "eye", "Afficher les notes masquées", () => {
+      this.module.setShowHidden(!this.module.showHidden);
+      this.syncHiddenButton(hiddenBtn);
+    });
+    hiddenBtn.addClass("flat-mind-show-hidden");
+    this.syncHiddenButton(hiddenBtn);
     this.treeEl = root.createDiv({ cls: "flat-mind-tree nav-files-container" });
     // Dépôt à la racine : rien à faire (une note sans parent est déjà à la racine).
     this.registerEvent(this.app.workspace.on("file-open", () => this.markActive()));
     this.render();
   }
 
-  private toolbarButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): void {
+  private toolbarButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): HTMLElement {
     const btn = parent.createDiv({ cls: "clickable-icon nav-action-button", attr: { "aria-label": label } });
     setIcon(btn, icon);
     btn.addEventListener("click", onClick);
+    return btn;
+  }
+
+  private syncHiddenButton(btn: HTMLElement): void {
+    const on = this.module.showHidden;
+    btn.toggleClass("is-active", on);
+    btn.setAttribute("aria-pressed", String(on));
+    btn.setAttribute("aria-label", on ? "Masquer à nouveau les notes masquées" : "Afficher les notes masquées");
+    setIcon(btn, on ? "eye-off" : "eye");
   }
 
   /** Redessine l'arbre en conservant les branches dépliées et le défilement. */
@@ -79,7 +95,7 @@ export class ExplorerView extends ItemView {
     const file = this.module.notes.fileByPath(path);
     if (!file) return;
     const isCycle = ancestors.includes(path);
-    const children = isCycle ? [] : h.childrenOf(path);
+    const children = isCycle ? [] : h.treeChildrenOf(path);
     const key = this.key(ancestors, path);
     const open = !isCycle && children.length > 0 && this.expanded.has(key);
 
@@ -106,6 +122,11 @@ export class ExplorerView extends ItemView {
     self.createDiv({ cls: "tree-item-inner nav-folder-title-content", text: this.module.notes.displayName(file) });
     const flair = self.createDiv({ cls: "tree-item-flair-outer" });
     const parentCount = h.parentsOf(path).length;
+    if (h.hidden.has(path)) {
+      self.addClass("is-hidden");
+      const badge = flair.createSpan({ cls: "flat-mind-badge", attr: { "aria-label": "Note masquée (HiddenInTree)" } });
+      setIcon(badge, "eye-off");
+    }
     if (isCycle) {
       self.addClass("is-cycle");
       const badge = flair.createSpan({ cls: "flat-mind-badge", attr: { "aria-label": "Cycle : cette note est déjà un ancêtre dans cette branche" } });
@@ -212,6 +233,13 @@ export class ExplorerView extends ItemView {
         );
       }
     }
+    const hidden = this.module.hierarchy.hidden.has(file.path);
+    menu.addItem((i) =>
+      i
+        .setTitle(hidden ? "Réafficher dans l'explorateur" : "Masquer dans l'explorateur")
+        .setIcon(hidden ? "eye" : "eye-off")
+        .onClick(() => setHiddenInTree(this.app, file, !hidden)),
+    );
     const types = this.module.plugin.module("types");
     if (types) {
       menu.addItem((i) =>
@@ -240,8 +268,12 @@ export class ExplorerView extends ItemView {
     const chain: string[] = [active.path];
     const seen = new Set(chain);
     let current = active.path;
+    if (h.isMasked(active.path)) {
+      new Notice("Cette note est masquée dans l'explorateur (HiddenInTree).");
+      return;
+    }
     while (!h.roots.includes(current)) {
-      const next = h.parentsOf(current).find((p) => !seen.has(p));
+      const next = h.treeParentsOf(current).find((p) => !seen.has(p));
       if (!next) break;
       chain.unshift(next);
       seen.add(next);

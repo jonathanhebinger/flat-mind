@@ -402,7 +402,46 @@ export class MarkdownView extends Dummy {}
 export class WorkspaceLeaf extends Dummy {}
 export class Modal extends Dummy {}
 export class FuzzySuggestModal extends Dummy {}
-export class Menu extends Dummy {}
+export class MenuItem {
+  title = "";
+  icon = "";
+  handler: (() => any) | null = null;
+  setTitle(title: string) {
+    this.title = title;
+    return this;
+  }
+  setIcon(icon: string) {
+    this.icon = icon;
+    return this;
+  }
+  setSection() {
+    return this;
+  }
+  onClick(cb: () => any) {
+    this.handler = cb;
+    return this;
+  }
+}
+/** Menu contextuel : enregistre ses entrées ; le dernier menu affiché est dans `Menu.last`. */
+export class Menu {
+  static last: Menu | null = null;
+  items: MenuItem[] = [];
+  addItem(cb: (item: MenuItem) => any) {
+    const item = new MenuItem();
+    cb(item);
+    this.items.push(item);
+    return this;
+  }
+  addSeparator() {
+    return this;
+  }
+  showAtMouseEvent() {
+    Menu.last = this;
+  }
+  showAtPosition() {
+    Menu.last = this;
+  }
+}
 export class Setting extends Dummy {}
 export class PluginSettingTab extends Dummy {}
 export class ToggleComponent extends Dummy {}

@@ -14,6 +14,7 @@
 .flat-mind-row.is-active { background-color: var(--nav-item-background-active); color: var(--nav-item-color-active); }
 .flat-mind-row.is-drop-target { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
 .flat-mind-row.is-cycle { opacity: 0.6; font-style: italic; }
+.flat-mind-row.is-hidden { opacity: 0.55; }
 .flat-mind-badge { font-size: var(--font-ui-smaller); color: var(--text-faint); display: inline-flex; align-items: center; }
 .flat-mind-badge svg { width: 12px; height: 12px; }
 .flat-mind-badge.mod-warning { color: var(--text-warning); }

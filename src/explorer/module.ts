@@ -8,6 +8,8 @@ import { EXPLORER_VIEW, ExplorerView } from "./view";
 export class ExplorerModule extends FeatureModule {
   parents!: ParentService;
   hierarchy: Hierarchy = new Hierarchy([]);
+  /** Affichage temporaire des notes masquées (non enregistré). */
+  showHidden = false;
   private signature = "";
   private rebuildSoon = debounce(() => this.rebuild(), 250, true);
 
@@ -44,7 +46,7 @@ export class ExplorerModule extends FeatureModule {
 
   /** Reconstruit le graphe ; l'arbre n'est redessiné que si la structure ou un titre a changé. */
   rebuild(force = false): void {
-    const h = this.parents.build();
+    const h = this.parents.build({ showHidden: this.showHidden });
     const signature = h.signature((p) => {
       const f = this.notes.fileByPath(p);
       return f ? this.notes.displayName(f) : p;
@@ -56,6 +58,11 @@ export class ExplorerModule extends FeatureModule {
   }
 
   refresh(): void {
+    this.rebuild(true);
+  }
+
+  setShowHidden(show: boolean): void {
+    this.showHidden = show;
     this.rebuild(true);
   }
 

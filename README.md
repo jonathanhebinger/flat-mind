@@ -12,7 +12,7 @@ Flat Mind est un plugin Obsidian pour naviguer dans des notes à plusieurs paren
 
 | Module | Comportement attendu |
 | --- | --- |
-| Explorateur | Affiche une arborescence à partir de `Parents`. La même note apparaît sous chacun de ses parents. La déposer sous un autre parent ajoute un lien à `Parents` et conserve les liens existants. L’explorateur fonctionne aussi avec des notes sans type. |
+| Explorateur | Affiche une arborescence à partir de `Parents`. La même note apparaît sous chacun de ses parents. La déposer sous un autre parent ajoute un lien à `Parents` et conserve les liens existants. L’explorateur fonctionne aussi avec des notes sans type. `ShowAtRoot: true` affiche aussi la note à la racine. `HiddenInTree: true` masque la note dans toutes ses occurrences, même si elle porte `ShowAtRoot`. Ses enfants restent sous leurs autres parents visibles, ou à la racine s’ils n’en ont pas. Le menu contextuel masque ou réaffiche une note. La barre d’outils affiche temporairement les notes masquées. |
 | Types et relations | Un type est enregistré par note. Un dossier ou un parent peut le préremplir à la création. Il reste stable après un déplacement ou un reclassement. Un type peut hériter des champs d’un autre type et utiliser un template. Les fiches incomplètes sont permises. |
 | Présentation | Le panneau latéral propose l’ensemble des propriétés à la consultation et à l’édition. L’en-tête de la note affiche les champs sélectionnés et ordonnés dans la disposition du type. Ce module s’appuie sur les types. |
 | Journal | Fonctionne sans l’explorateur ni les fiches documentaires. Les notes de jour, semaine, mois et année occupent un seul dossier `☀️ Journal`, à plat. Chaque type de période peut avoir son propre template. |

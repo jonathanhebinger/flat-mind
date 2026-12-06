@@ -1,6 +1,6 @@
 import { App, TFile } from "obsidian";
 import type { NoteService } from "../core/notes";
-import { Hierarchy, buildHierarchy, checkAddParent, rawParents } from "./hierarchy";
+import { HIDDEN_IN_TREE, Hierarchy, HierarchyOptions, buildHierarchy, checkAddParent, rawParents } from "./hierarchy";
 
 export type AddParentResult = "added" | "self" | "duplicate" | "cycle";
 
@@ -11,7 +11,7 @@ export class ParentService {
     private notes: NoteService,
   ) {}
 
-  build(): Hierarchy {
+  build(options: HierarchyOptions = {}): Hierarchy {
     const files = this.notes.markdownFiles();
     const records = files.map((f) => ({ path: f.path, frontmatter: this.notes.frontmatter(f) }));
     const nameCache = new Map<string, string>();
@@ -24,7 +24,7 @@ export class ParentService {
       }
       return n;
     };
-    return buildHierarchy(records, (value, source) => this.notes.resolve(value, source)?.path ?? null, name);
+    return buildHierarchy(records, (value, source) => this.notes.resolve(value, source)?.path ?? null, name, options);
   }
 
   /**
@@ -59,6 +59,17 @@ export class ParentService {
     });
     return removed;
   }
+}
+
+/**
+ * Masque ou réaffiche une note dans l'explorateur : écrit `HiddenInTree: true`, ou retire le champ.
+ * `Parents` et les autres champs ne changent pas.
+ */
+export async function setHiddenInTree(app: App, file: TFile, hidden: boolean): Promise<void> {
+  await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+    if (hidden) fm[HIDDEN_IN_TREE] = true;
+    else delete fm[HIDDEN_IN_TREE];
+  });
 }
 
 export function describeAddParent(result: AddParentResult, child: string, parent: string): string {

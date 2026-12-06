@@ -12,6 +12,13 @@ export interface NoteRecord {
 
 /** Drapeau de note : afficher aussi la note à la racine de l'explorateur, en plus de sous ses parents. */
 export const SHOW_AT_ROOT = "ShowAtRoot";
+/** Drapeau de note : masquer la note dans l'explorateur. Prime sur `ShowAtRoot`. */
+export const HIDDEN_IN_TREE = "HiddenInTree";
+
+export interface HierarchyOptions {
+  /** Afficher temporairement les notes masquées par `HiddenInTree`. */
+  showHidden?: boolean;
+}
 
 /** Graphe de parenté du coffre. Lecture seule : aucun fichier n'est modifié. */
 export class Hierarchy {
@@ -20,10 +27,33 @@ export class Hierarchy {
   readonly children = new Map<string, string[]>();
   /** Valeurs de `Parents` non résolues, par note. */
   readonly missing = new Map<string, string[]>();
+  /** Notes marquées `HiddenInTree: true`. */
+  readonly hidden = new Set<string>();
+  /** Notes affichées à la racine parce qu'elles portent `ShowAtRoot` (et ne sont pas masquées). */
+  readonly pinned = new Set<string>();
+  /** Arbre affiché : enfants et parents visibles (sans les notes masquées, sauf affichage temporaire). */
+  readonly treeChildren = new Map<string, string[]>();
+  readonly treeParents = new Map<string, string[]>();
   /** Notes affichées à la racine. */
   readonly roots: string[] = [];
 
-  constructor(readonly paths: string[]) {}
+  constructor(
+    readonly paths: string[],
+    readonly showHidden = false,
+  ) {}
+
+  /** Vrai si la note est retirée de l'arbre affiché. */
+  isMasked(path: string): boolean {
+    return !this.showHidden && this.hidden.has(path);
+  }
+
+  treeChildrenOf(path: string): string[] {
+    return this.treeChildren.get(path) ?? [];
+  }
+
+  treeParentsOf(path: string): string[] {
+    return this.treeParents.get(path) ?? [];
+  }
 
   parentsOf(path: string): string[] {
     return this.parents.get(path) ?? [];
@@ -64,9 +94,10 @@ export function buildHierarchy(
   records: NoteRecord[],
   resolve: (value: unknown, sourcePath: string) => string | null,
   sortKey: (path: string) => string,
+  options: HierarchyOptions = {},
 ): Hierarchy {
   const paths = records.map((r) => r.path);
-  const h = new Hierarchy(paths);
+  const h = new Hierarchy(paths, options.showHidden ?? false);
   const known = new Set(paths);
   const compare = (a: string, b: string) =>
     sortKey(a).localeCompare(sortKey(b), "fr", { numeric: true, sensitivity: "base" }) || a.localeCompare(b);
@@ -97,12 +128,25 @@ export function buildHierarchy(
   }
   for (const list of h.children.values()) list.sort(compare);
 
-  // Racines : notes sans parent résolu, puis notes marquées ShowAtRoot (qui restent aussi
-  // sous leurs parents). Les notes qu'on n'atteint pas depuis une racine (cycle sans point
+  // Arbre affiché : les notes masquées en sont retirées ; leurs enfants restent sous leurs
+  // autres parents visibles, ou à la racine quand tous leurs parents sont masqués.
+  for (const record of records) {
+    if (record.frontmatter?.[HIDDEN_IN_TREE] === true) h.hidden.add(record.path);
+  }
+  for (const record of records) {
+    if (record.frontmatter?.[SHOW_AT_ROOT] === true && !h.isMasked(record.path)) h.pinned.add(record.path);
+  }
+  for (const p of paths) {
+    if (h.isMasked(p)) continue;
+    h.treeParents.set(p, h.parentsOf(p).filter((q) => !h.isMasked(q)));
+    h.treeChildren.set(p, h.childrenOf(p).filter((c) => !h.isMasked(c)));
+  }
+
+  // Racines : notes visibles sans parent visible, puis notes épinglées par ShowAtRoot (qui restent
+  // aussi sous leurs parents). Les notes qu'on n'atteint pas depuis une racine (cycle sans point
   // d'entrée) deviennent racines pour rester accessibles.
-  const sorted = [...paths].sort(compare);
-  const flagged = new Set(records.filter((r) => r.frontmatter?.[SHOW_AT_ROOT] === true).map((r) => r.path));
-  const roots = sorted.filter((p) => h.parentsOf(p).length === 0 || flagged.has(p));
+  const sorted = paths.filter((p) => !h.isMasked(p)).sort(compare);
+  const roots = sorted.filter((p) => h.treeParentsOf(p).length === 0 || h.pinned.has(p));
   const reached = new Set<string>();
   const walk = (start: string) => {
     const stack = [start];
@@ -110,7 +154,7 @@ export function buildHierarchy(
       const p = stack.pop()!;
       if (reached.has(p)) continue;
       reached.add(p);
-      for (const c of h.childrenOf(p)) if (!reached.has(c)) stack.push(c);
+      for (const c of h.treeChildrenOf(p)) if (!reached.has(c)) stack.push(c);
     }
   };
   roots.forEach(walk);

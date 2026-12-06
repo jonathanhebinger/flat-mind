@@ -11,7 +11,7 @@ beforeAll(() => installDomHelpers());
 describe("TASK-3 explorateur multi-parent", () => {
   it("une note à deux parents figure dans les deux branches et chaque occurrence ouvre le même fichier", async () => {
     const { rows, reveal, branch, app } = await openExplorer(FIXTURE);
-    // Personnes et Concepts sont aussi à la racine (ShowAtRoot) : passer par System › Types.
+    // Personnes et Concepts sont à la racine (ShowAtRoot, et leur parent Types est masqué).
     reveal("Andrew Huberman · 4O.md", "Personnes · 4.md");
     reveal("Andrew Huberman · 4O.md", "Concepts · V.md");
     const occurrences = rows("Andrew Huberman · 4O.md");
@@ -25,11 +25,12 @@ describe("TASK-3 explorateur multi-parent", () => {
 
   it("les notes sans parent ou sans type restent accessibles à la racine", async () => {
     const { rows } = await openExplorer(FIXTURE);
-    for (const p of ["Sans frontmatter.md", "Vide · 7.md", "Divers.md", "Home.md", "System · 0.md"]) {
+    for (const p of ["Sans frontmatter.md", "Vide · 7.md", "Divers.md", "Home.md"]) {
       expect(rows(p), p).toHaveLength(1);
     }
-    // ShowAtRoot : Personnes est à la racine et reste sous Types. HiddenInTree n'est pas lu.
+    // ShowAtRoot : Personnes est à la racine. System et Types sont masqués (HiddenInTree).
     expect(rows("Personnes · 4.md")).toHaveLength(1);
+    expect(rows("System · 0.md")).toHaveLength(0);
     expect(rows("Types · 9.md")).toHaveLength(0);
   });
 
