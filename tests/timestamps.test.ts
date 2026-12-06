@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 // @ts-expect-error script Node sans déclarations de types
 import { migrateTimestamps } from "../scripts/migrate-timestamps.mjs";
-import { headerEntries, renderHeader } from "../src/presentation/header";
+import { renderZone } from "../src/presentation/layout-view";
 import { PropertiesView } from "../src/presentation/panel";
 import { installDomHelpers } from "./dom";
 import { note } from "./fixtures";
@@ -14,7 +14,7 @@ afterEach(() => vi.useRealTimers());
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ON = { rootFolder: "", modules: { explorer: true, types: true, timestamps: true, presentation: true } };
 const SEED: Record<string, string> = {
-  "Idées · S.md": note(`id: S\nName: Idées\nHeader: [Créé le, Modifié le]\nFields:\n  - { Key: statut, Name: Statut, Type: text }`),
+  "Idées · S.md": note(`id: S\nName: Idées\nLayout: { Header: [Créé le, Modifié le] }\nFields:\n  - { Key: statut, Name: Statut, Type: text }`),
   "Ancienne · 5.md": note(`id: "5"\nName: Ancienne\nModifié le: 2026-01-01`, "Corps.\n"),
 };
 
@@ -122,7 +122,7 @@ describe("TASK-27 dates de création et de modification", () => {
 
     const type = plugin.module("types")!.registry.typeOf(file("Ancienne · 5.md")).type!;
     const el = document.createElement("div");
-    renderHeader(app, plugin.module("presentation")!.notes, el, file("Ancienne · 5.md"), headerEntries(type), () => {});
-    expect([...el.querySelectorAll(".flat-mind-header-value")].map((v) => v.textContent)).toEqual([oldDay, "2026-12-06"]);
+    renderZone(plugin.module("presentation")!, type, file("Ancienne · 5.md"), el, "header", () => {});
+    expect([...el.querySelectorAll(".flat-mind-layout-value")].map((v) => v.textContent)).toEqual([oldDay, "2026-12-06"]);
   });
 });

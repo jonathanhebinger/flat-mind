@@ -51,8 +51,8 @@ export interface TypeDef {
   extendsRaw: unknown;
   extendsPath: string | null;
   fields: FieldDef[];
-  /** Clés affichées en tête de note, ou null si le type n'en déclare pas. */
-  header: string[] | null;
+  /** Disposition de la note (en-tête et pied), ou null si le type n'en déclare pas. */
+  layout: Layout | null;
   templateRaw: unknown;
   errors: string[];
 }
@@ -63,9 +63,9 @@ export interface ResolvedType {
   chain: TypeDef[];
   /** Champs hérités d'abord, puis ceux du type, dans l'ordre de `Fields`. */
   fields: FieldDef[];
-  /** En-tête du type, sinon celui de l'ancêtre le plus proche. */
-  header: string[];
-  headerOwner: TypeDef | null;
+  /** Disposition du type, sinon celle de l'ancêtre le plus proche ; clés inconnues retirées. */
+  layout: Layout;
+  layoutOwner: TypeDef | null;
   templateRaw: unknown;
   templateOwner: TypeDef | null;
   errors: string[];
@@ -94,9 +94,73 @@ export const RESERVED_NOTE_KEYS = [
   "Fin",
 ];
 /** Clés réservées des notes de type. */
-export const TYPE_DEFINITION_KEYS = ["Fields", "Header", "Template", "Extends"];
-/** Clés que `Header` peut citer en plus des champs. */
-export const HEADER_BASE_KEYS = ["Parents", "Type", "Créé le", "Modifié le"];
+export const TYPE_DEFINITION_KEYS = ["Fields", "Layout", "Template", "Extends"];
+/** Propriété dérivée : notes dont `Parents` cite la fiche. Jamais écrite. */
+export const CHILDREN_KEY = "Enfants";
+/** Clés que `Layout` peut placer en plus des champs du type. */
+export const LAYOUT_BASE_KEYS = ["Name", "Type", "Parents", CHILDREN_KEY, "Créé le", "Modifié le"];
+
+export type LayoutFormat = "inline" | "list";
+export interface LayoutItem {
+  key: string;
+  /** Plusieurs valeurs : en ligne (séparées) ou en liste (une par ligne). */
+  format: LayoutFormat;
+}
+/** Zones affichées dans la note ; tout élément absent des deux est masqué. */
+export interface Layout {
+  header: LayoutItem[];
+  footer: LayoutItem[];
+}
+export const LAYOUT_ZONES = [
+  { zone: "header", yaml: "Header", label: "En-tête" },
+  { zone: "footer", yaml: "Footer", label: "Pied de note" },
+] as const;
+
+/**
+ * Lecture de `Layout` : `{ Header: [...], Footer: [...] }`, chaque élément étant une clé (en
+ * ligne) ou `{ Key, Format: list }`. L'ancien format à jetons (`Version`, `Token`) n'est pas lu :
+ * il se reprend avec `scripts/migrate-layout.mjs`.
+ */
+export function parseLayout(raw: unknown, errors: string[]): Layout | null {
+  if (!isSet(raw)) return null;
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    errors.push("`Layout` doit contenir `Header` et `Footer`.");
+    return null;
+  }
+  const data = raw as Record<string, unknown>;
+  if ("Version" in data) {
+    errors.push("`Layout` à l'ancien format : lancer scripts/migrate-layout.mjs. Disposition ignorée.");
+    return null;
+  }
+  const layout: Layout = { header: [], footer: [] };
+  const seen = new Set<string>();
+  for (const { zone, yaml } of LAYOUT_ZONES) {
+    if (!isSet(data[yaml])) continue;
+    if (!Array.isArray(data[yaml])) errors.push(`\`Layout.${yaml}\` doit être une liste.`);
+    for (const item of toList(data[yaml])) {
+      const key = typeof item === "string" ? item.trim() : item && typeof item === "object" ? String((item as Record<string, unknown>).Key ?? "").trim() : "";
+      if (!key) {
+        errors.push(`\`Layout.${yaml}\` : élément illisible, ignoré.`);
+        continue;
+      }
+      if (seen.has(key)) {
+        errors.push(`Disposition : « ${key} » placé deux fois, seule la première place compte.`);
+        continue;
+      }
+      seen.add(key);
+      const format = item && typeof item === "object" && (item as Record<string, unknown>).Format === "list" ? "list" : "inline";
+      layout[zone].push({ key, format });
+    }
+  }
+  return layout;
+}
+
+/** Écriture YAML de `Layout` : une clé seule en ligne, `{ Key, Format: list }` en liste. */
+export function layoutToYaml(layout: Layout): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const { zone, yaml } of LAYOUT_ZONES) out[yaml] = layout[zone].map((i) => (i.format === "list" ? { Key: i.key, Format: "list" } : i.key));
+  return out;
+}
 
 /** Une note de type se reconnaît à la présence de `Fields`, même vide. */
 export function isTypeDefinition(fm: Record<string, unknown> | undefined): boolean {
@@ -151,18 +215,14 @@ export class TypeModel {
       keys.add(field.key);
       fields.push(field);
     });
-    let header: string[] | null = null;
-    if (isSet(fm.Header)) {
-      if (!Array.isArray(fm.Header)) errors.push("`Header` doit être une liste de clés.");
-      header = toList(fm.Header).filter(nonEmpty).map((k) => k.trim());
-    }
+    const layout = parseLayout(fm.Layout, errors);
     return {
       path: input.path,
       name: nonEmpty(fm.Name) ? fm.Name.trim() : this.displayName(input.path),
       extendsRaw: fm.Extends,
       extendsPath,
       fields,
-      header,
+      layout,
       templateRaw: isSet(fm.Template) ? fm.Template : undefined,
       errors,
     };
@@ -275,18 +335,21 @@ export class TypeModel {
         fields.push(f);
       }
     }
-    const headerOwner = chain.find((d) => d.header) ?? null;
-    const header = headerOwner?.header ?? [];
-    for (const key of header) {
-      if (!keys.has(key) && !HEADER_BASE_KEYS.includes(key)) errors.push(`En-tête : clé « ${key} » inconnue, ignorée.`);
+    const layoutOwner = chain.find((d) => d.layout) ?? null;
+    const known = (k: string) => keys.has(k) || LAYOUT_BASE_KEYS.includes(k);
+    for (const item of [...(layoutOwner?.layout?.header ?? []), ...(layoutOwner?.layout?.footer ?? [])]) {
+      if (!known(item.key)) errors.push(`Disposition : clé « ${item.key} » inconnue, ignorée.`);
     }
     const templateOwner = chain.find((d) => d.templateRaw !== undefined) ?? null;
     const result: ResolvedType = {
       def,
       chain,
       fields,
-      header: header.filter((k) => keys.has(k) || HEADER_BASE_KEYS.includes(k)),
-      headerOwner,
+      layout: {
+        header: (layoutOwner?.layout?.header ?? []).filter((i) => known(i.key)),
+        footer: (layoutOwner?.layout?.footer ?? []).filter((i) => known(i.key)),
+      },
+      layoutOwner,
       templateRaw: templateOwner?.templateRaw,
       templateOwner,
       errors: [...new Set(errors)],

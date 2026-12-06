@@ -10,8 +10,8 @@ Cette section fixe la seule convention cible. Le plugin lit et écrit ce format.
 
 | Fourni par le plugin, identique dans tous les coffres | Défini et modifié par l'utilisateur |
 | --- | --- |
-| Les clés réservées des fiches : `id`, `Name`, `Type`, `Parents`, `aliases`, `ShowAtRoot`, `HiddenInTree`, `Créé le`, `Modifié le`, et pour le journal `Période`, `Début`, `Fin`. | Les notes de type : leur nom, leurs champs, leur en-tête et leur template. |
-| Les clés réservées des notes de type : `Fields`, `Header`, `Template`, `Extends`, et dans chaque champ `Key`, `Name`, `Type` et ses options. | Les templates : corps de note et valeurs par défaut. |
+| Les clés réservées des fiches : `id`, `Name`, `Type`, `Parents`, `aliases`, `ShowAtRoot`, `HiddenInTree`, `Créé le`, `Modifié le`, et pour le journal `Période`, `Début`, `Fin`. | Les notes de type : leur nom, leurs champs, leur disposition et leur template. |
+| Les clés réservées des notes de type : `Fields`, `Layout`, `Template`, `Extends`, et dans chaque champ `Key`, `Name`, `Type` et ses options. | Les templates : corps de note et valeurs par défaut. |
 | Le nom de fichier `<titre> · <id>.md`, l'attribution de `id`, le format des liens et la liste des [types de champs](#types-de-champs). | Les valeurs des fiches, leurs parents et leur type. |
 | Le maintien de `aliases`, de l'horodatage et des liens inverses. | Les dossiers des réglages et les règles de préremplissage. |
 
@@ -45,7 +45,7 @@ Une note de type est une note du dossier Flat Mind dont le frontmatter contient 
 | Clé | Contenu |
 | --- | --- |
 | `Fields` | Liste ordonnée des champs. L'ordre de la liste est l'ordre du panneau latéral. |
-| `Header` | Liste facultative des clés affichées en tête de note, dans l'ordre. Elle peut citer les clés de champs et `Parents`, `Type`, `Créé le`, `Modifié le`. |
+| `Layout` | Disposition facultative des fiches : `Header` (au-dessus du corps) et `Footer` (en dessous), deux listes ordonnées. Voir [Disposition](#disposition). |
 | `Template` | Lien facultatif vers une note template. |
 | `Extends` | Lien facultatif vers un type parent, uniquement pour partager des champs (voir [Héritage](#héritage)). |
 
@@ -92,9 +92,13 @@ Fields:
     Name: Contexte
     Type: text
     Multiline: true
-Header:
-  - citation_auteurs
-  - citation_sources
+Layout:
+  Header:
+    - citation_auteurs
+    - citation_sources
+  Footer:
+    - Key: Enfants
+      Format: list
 Template: "[[Citation (template)|Citation (template)]]"
 ---
 Une citation relie un texte à ses auteurs et aux sources où elle apparaît.
@@ -148,13 +152,37 @@ Modifié le:
 ## Notes
 ```
 
-La note `Mao · 56` reçoit `personne_citations: ["[[Peu importe… · 55|Peu importe…]]"]`, maintenu par le plugin. La source n'a pas d'inverse et ne change pas. L'en-tête de la fiche affiche Auteurs puis Sources. Le panneau latéral affiche les quatre champs dans l'ordre de `Fields`.
+La note `Mao · 56` reçoit `personne_citations: ["[[Peu importe… · 55|Peu importe…]]"]`, maintenu par le plugin. La source n'a pas d'inverse et ne change pas. L'en-tête de la fiche affiche Auteurs puis Sources ; le pied liste ses enfants, une note par ligne. Le panneau latéral affiche les quatre champs dans l'ordre de `Fields`.
 
 Le type Citation est autonome : il n'hérite d'aucun type et n'a besoin d'aucune note système.
 
 ### Héritage
 
 `Extends` sert seulement quand deux types partagent réellement des champs. Par exemple, si `Livre` et `Podcast` ont tous deux les champs Auteurs et Lien, un type `Source` les déclare une fois, et `Livre` comme `Podcast` portent `Extends: "[[Source · 3|Source]]"`. Les champs hérités passent avant les champs propres dans le panneau. Une fiche `Livre` a `Type: "[[Livre · …|Livre]]"`. Un type sans champ partagé n'utilise pas `Extends`.
+
+### Disposition
+
+La disposition d'un type répartit ses éléments en trois zones. **En-tête** s'affiche au-dessus du corps de chaque fiche, **Pied de note** en dessous, et **Masqué** regroupe le reste. Les deux zones affichées s'écrivent dans `Layout` ; un élément absent des deux est masqué, mais il reste dans le panneau latéral.
+
+```yaml
+Layout:
+  Header:
+    - Type
+    - Parents
+    - sources_nature
+  Footer:
+    - Key: sources_auteurs
+      Format: list
+    - Key: Enfants
+      Format: list
+```
+
+- **Éléments.** Les clés des champs du type, relations et relations inverses comprises (par exemple `personnes_oeuvres`, Œuvres sur Personnes). S'y ajoutent les clés de base `Name`, `Type`, `Parents`, `Créé le`, `Modifié le` et la propriété dérivée `Enfants`, c'est-à-dire les notes dont `Parents` cite la fiche.
+- **Format.** Un élément à plusieurs valeurs (liste, relation, `Parents`, `Enfants`) s'affiche en ligne par défaut, ou une valeur par ligne avec `Format: list`. Une clé seule vaut `Format: inline`.
+- **Dans la note.** L'en-tête et le pied s'affichent en lecture comme en aperçu en direct. Les valeurs éditables se modifient dans leur ligne avec le même contrôle que dans le panneau. `Type`, `Enfants`, `Créé le` et `Modifié le` (dernière date) restent en lecture seule. `Enfants` est recalculé à l'affichage depuis `Parents` et n'écrit rien, ni dans le frontmatter ni dans le corps. Placer une relation dans une zone ne change ni ses valeurs ni sa synchronisation.
+- **Éditeur.** La commande *Disposition des fiches du type…* et le bouton **Disposition des fiches** de la définition du type ouvrent l'éditeur. Il présente les trois zones ; on glisse un élément pour le réordonner dans sa zone ou le changer de zone. Un menu sur chaque élément fait la même chose sans glisser-déposer. Un bouton bascule le format en ligne ou en liste. **Enregistrer** écrit `Layout` dans la note de type.
+- **Héritage.** Un type sans `Layout` reprend la disposition de son type parent le plus proche. L'enregistrer depuis le sous-type lui crée sa propre disposition.
+- **Erreurs.** Une clé inconnue ou placée deux fois est ignorée et signalée sur le type, comme un `Layout` à l'ancien format.
 
 ## Dossier Flat Mind
 
@@ -172,7 +200,7 @@ Le plugin ne migre et ne déplace aucun fichier existant. Pour reprendre un coff
 | --- | --- |
 | Explorateur | Affiche une arborescence à partir de `Parents`. La même note apparaît sous chacun de ses parents. La déposer sous un autre parent ajoute un lien à `Parents` et conserve les liens existants. L’explorateur fonctionne aussi avec des notes sans type. `ShowAtRoot: true` affiche aussi la note à la racine. `HiddenInTree: true` masque la note dans toutes ses occurrences, même si elle porte `ShowAtRoot`. Ses enfants restent sous leurs autres parents visibles, ou à la racine s’ils n’en ont pas. Le menu contextuel masque ou réaffiche une note. La barre d’outils affiche temporairement les notes masquées. Les dossiers physiques ont un pictogramme de dossier ; cliquer sur un dossier le plie ou le déplie sans modifier `Parents`. Les notes sans parent visible rangées dans un sous-dossier sont regroupées sous ce dossier. Le titre d’une note l’ouvre, et son chevron affiche ses enfants. L’info-bulle donne le chemin de la note. Le dossier s’affiche aussi à côté du titre quand deux notes voisines portent le même titre. |
 | Types et relations | Un type est enregistré par note. Un dossier ou un parent peut le préremplir à la création. Il reste stable après un déplacement ou un reclassement. Un type peut hériter des champs d’un autre type et utiliser un template. Les fiches incomplètes sont permises. |
-| Présentation | Le panneau latéral propose l’ensemble des propriétés à la consultation et à l’édition. L’en-tête de la note affiche les champs sélectionnés et ordonnés dans la disposition du type. Ce module s’appuie sur les types. |
+| Présentation | Le panneau latéral propose l’ensemble des propriétés à la consultation et à l’édition. L’en-tête et le pied de la note affichent les éléments placés et ordonnés dans la disposition du type. Ce module s’appuie sur les types. |
 | Journal | Fonctionne sans l’explorateur ni les fiches documentaires. Les notes de jour, semaine, mois et année occupent un seul sous-dossier `☀️ Journal` du dossier Flat Mind, à plat. Chaque type de période peut avoir son propre template. |
 
 ### Types de champs
@@ -198,7 +226,7 @@ Dans le panneau, la définition d'un type sépare ses **Champs** et ses **Relati
 
 ### Édition des valeurs et définition des champs
 
-- **Valeurs dans la fiche.** L'édition se fait directement dans la ligne, depuis le panneau latéral ou l'en-tête pour les champs qui y figurent. Le même champ utilise le même contrôle sur les deux surfaces. Un calendrier ou un menu peut s'ouvrir à côté du champ. En cas de saisie invalide, afficher l'erreur près du champ et garder la valeur enregistrée. Un champ vide est distinct de `false` et de `0`.
+- **Valeurs dans la fiche.** L'édition se fait directement dans la ligne, depuis le panneau latéral ou l'en-tête et le pied de la note pour les champs qui y figurent. Le même champ utilise le même contrôle sur les deux surfaces. Un calendrier ou un menu peut s'ouvrir à côté du champ. En cas de saisie invalide, afficher l'erreur près du champ et garder la valeur enregistrée. Un champ vide est distinct de `false` et de `0`.
 - **Panneau latéral.** Chaque propriété est une ligne de liste : sa valeur en lecture, puis, au clic, un contrôle adapté au champ (texte, nombre, date, heure, oui/non, choix, cases pour les choix multiples, une ligne par valeur pour une liste). **Entrée** ou ✓ enregistre, **Échap** ou ✕ rend la valeur enregistrée. Une saisie refusée par la définition du champ (nombre, URL, choix hors liste…) s'affiche en erreur dans la ligne et rien n'est écrit. Seule la clé modifiée change ; le reste du frontmatter est conservé. Un champ vidé reste dans la fiche à `null`. Les relations s'éditent dans leur ligne par étiquettes : ajout d'une cible et retrait. Les propriétés hors type s'éditent selon la forme de leur valeur. Glisser une ligne du type par sa poignée change l'ordre de `Fields` sur le type qui définit le champ ; l'ordre vaut pour toutes les fiches du type. Un champ hérité se réordonne parmi les champs de son type d'origine, pas parmi ceux du sous-type.
 - **Définition dans une fenêtre modale.** Dans le panneau, la définition d'un type propose **Ajouter un champ** et **Ajouter une relation** ; un clic sur une ligne de **Champs** ou de **Relations** ouvre la même modale sur la définition existante. Les commandes *Ajouter un champ au type actif* et *Ajouter une relation au type actif* l'ouvrent aussi. La modale propose le libellé, la clé YAML, le type et les réglages de ce type : plusieurs lignes et URL pour un texte, choix autorisés pour une sélection, type cible et inverse pour une relation, plusieurs valeurs pour tous. Pour une relation, l'inverse peut être absent, un champ existant du type cible, un nouveau champ créé sur le type cible, ou la relation elle-même quand elle vise son propre type (symétrique). La clé est proposée d'après le libellé, modifiable à la création et unique parmi les champs du type, de ses parents et de ses sous-types. Ensuite, elle reste stable quand le libellé change. Un champ hérité indique son type d'origine, et sa modale s'ouvre sur ce type. **Enregistrer** écrit la définition du type ; **Annuler** ne change rien. Un changement qui rend illisibles des valeurs déjà saisies (choix retiré, type changé, liste devenue simple) est signalé avec les fiches concernées. Un second clic, sur **Enregistrer quand même**, confirme le changement ; les valeurs restent alors dans les fiches et y sont signalées. Retirer l'inverse d'une relation retire aussi l'inverse du champ en retour, qui reste une relation sans inverse. La modale d'une définition propre au type propose aussi **Supprimer** : après une confirmation qui nomme le champ ou la relation, la définition quitte `Fields` ; les valeurs et liens déjà saisis restent dans les fiches, et le champ en retour d'une relation devient une relation sans inverse. Ouverte depuis un sous-type, la modale d'un champ hérité ne propose pas la suppression, qui se fait depuis le type d'origine.
 
@@ -227,7 +255,7 @@ Le script ne touche qu'à `Fields`, `Relations`, `FieldOrder` et aux jetons de `
 | `Relations` avec `Left`, `Right`, `Mode`, `Authority` | Fait (TASK-25) : chaque extrémité devient un champ `relation` du type qui la porte, avec la même clé de valeur, `Target`, `Multiple` pour la cardinalité `many` et `Inverse` quand l'autre extrémité a une clé. Une relation `symmetric` est son propre inverse. Les valeurs des fiches gardent leur clé. |
 | Valeurs de relation en nom simple, par exemple `- Mao` | Fait (TASK-25) : converties en lien `"[[Mao · 56\|Mao]]"` quand une seule note du type cible porte ce nom. `Dr K` sur `HealthyGamerGG · 3W` a été relié à la main à `Alok Kanojia · 4Q`. |
 | `id` des champs, `FieldOrder` | Fait (TASK-25) : remplacés par l'ordre de `Fields`. |
-| `Layout` (`Version`, `Header`, `Footer`, blocs) | Conservé ; ses jetons désignent désormais les clés des champs (`statut`, `idees_idees`). Sa reprise en disposition relève de **TASK-10**. |
+| `Layout` à l'ancien format (`Version`, `Header`, `Footer`, blocs `{ id, Kind, Token, Format }`) | Fait (TASK-10) : `node scripts/migrate-layout.mjs "<coffre>/Flat Mind" [--write]` réécrit le `Layout` des notes de type. Ordre, zone et format sont gardés ; `base:Name`, `base:Type`, `base:Parents`, `base:Children` deviennent `Name`, `Type`, `Parents`, `Enfants`, et les jetons de champs sont déjà des clés (TASK-25). Une liste `Header` de la version précédente du plugin devient `Layout.Header`. Les notes qui ne sont pas des types gardent leur ancien `Layout`, signalé dans le rapport : la disposition se règle par type. Rejouable. Le plugin ne lit pas l'ancien format : il le signale sur le type. |
 | `TypeName`, `DefaultParents` | Le nom du type devient le `Name` de sa note. Le préremplissage passe par les parents et les règles de dossier. |
 | Notes système `System · 0`, `Type · 0`, `File · 0` et `Type: "[[Type · 0]]"`, `Extends: "[[File · 0]]"` | Retirées après reprise. Une note de type se reconnaît à `Fields`. |
 | Notes sans suffixe d'identifiant et liens vers un fichier absent, par exemple `[[Philippe Silberzahn · 42]]` | Renommées au format `<titre> · <id>.md`, ou liens corrigés. |

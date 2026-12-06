@@ -22,11 +22,13 @@
 .flat-mind-badge.mod-warning { color: var(--text-warning); }
 .flat-mind-suggest-path { font-size: var(--font-ui-smaller); color: var(--text-faint); }
 
-/* Bandeau en tête de note */
-.flat-mind-decorations { margin: 0 0 var(--size-4-3) 0; }
+/* Bandeaux au-dessus et en dessous du corps de la note */
+.flat-mind-decorations.is-top { margin: 0 0 var(--size-4-3) 0; }
+.flat-mind-decorations.is-bottom { margin: var(--size-4-4) 0 var(--size-4-3) 0; }
 .flat-mind-decorations.is-empty { display: none; }
 .flat-mind-decoration + .flat-mind-decoration { margin-top: var(--size-4-2); }
-.flat-mind-header {
+/* Disposition du type dans la note : en-tête et pied */
+.flat-mind-layout {
   display: flex;
   flex-wrap: wrap;
   gap: var(--size-4-1) var(--size-4-4);
@@ -35,10 +37,12 @@
   border-radius: var(--radius-m);
   font-size: var(--font-ui-small);
 }
-.flat-mind-header-item { display: flex; gap: var(--size-4-2); align-items: baseline; min-width: 0; }
-.flat-mind-header-item.is-list { flex-basis: 100%; flex-direction: column; gap: 0; }
-.flat-mind-header-label { color: var(--text-muted); cursor: pointer; white-space: nowrap; }
-.flat-mind-header-value { color: var(--text-normal); min-width: 0; }
+.flat-mind-layout-item { display: flex; gap: var(--size-4-2); align-items: baseline; min-width: 0; }
+.flat-mind-layout-item.is-list { flex-basis: 100%; flex-direction: column; gap: 0; }
+.flat-mind-layout-item > .flat-mind-layout-label { color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+.flat-mind-layout-value { color: var(--text-normal); min-width: 0; }
+.flat-mind-layout-value .flat-mind-prop-display { padding: 0 var(--size-4-1); min-height: 0; }
+.flat-mind-chips.is-list { flex-direction: column; align-items: flex-start; }
 .flat-mind-value-list { margin: 0; padding-inline-start: var(--size-4-5); }
 .flat-mind-empty, .flat-mind-hint { color: var(--text-faint); }
 .flat-mind-unresolved { color: var(--text-warning); text-decoration: underline dotted; }
@@ -84,10 +88,21 @@
 .flat-mind-list-row { display: flex; gap: var(--size-4-1); align-items: center; }
 .flat-mind-row-actions { display: flex; flex-wrap: wrap; gap: var(--size-4-2); }
 
-/* Éditeur de disposition */
-.flat-mind-layout-list { display: flex; flex-direction: column; gap: var(--size-4-1); margin-bottom: var(--size-4-3); }
-.flat-mind-layout-row { display: flex; align-items: center; gap: var(--size-4-2); }
-.flat-mind-layout-label { flex: 1 1 auto; }
+/* Éditeur de disposition : trois zones */
+.flat-mind-layout-modal { width: min(900px, 95vw); }
+.flat-mind-layout-zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--size-4-3); margin-bottom: var(--size-4-3); }
+.flat-mind-layout-zone { border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); padding: var(--size-4-2); min-height: 120px; }
+.flat-mind-layout-zone.is-drop-target { border-color: var(--interactive-accent); }
+.flat-mind-layout-zone-title { font-weight: var(--font-semibold); }
+.flat-mind-layout-list { display: flex; flex-direction: column; gap: var(--size-4-1); margin-top: var(--size-4-2); }
+.flat-mind-layout-row { display: flex; align-items: center; gap: var(--size-4-2); padding: 2px var(--size-4-1); border-radius: var(--radius-s); background: var(--background-secondary); cursor: grab; }
+.flat-mind-layout-row.is-dragging { opacity: 0.5; }
+.flat-mind-layout-row.is-drop-target { box-shadow: 0 -2px 0 var(--interactive-accent); }
+.flat-mind-layout-row .flat-mind-drag-handle { opacity: 1; }
+.flat-mind-layout-row .flat-mind-layout-label { flex: 1 1 auto; }
+.flat-mind-layout-format { font-size: var(--font-ui-smaller); padding: 0 var(--size-4-2); height: auto; }
+.flat-mind-layout-move { font-size: var(--font-ui-smaller); max-width: 8em; }
+.flat-mind-layout-drop { padding: var(--size-4-2); text-align: center; }
 .flat-mind-reason { margin: 0 0 var(--size-4-2) 0; }
 
 /* Définition d'un type : lignes cliquables qui ouvrent la modale du champ */

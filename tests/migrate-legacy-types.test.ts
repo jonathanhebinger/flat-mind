@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 // @ts-expect-error script Node sans déclarations de types
 import { migrateVault } from "../scripts/migrate-legacy-types.mjs";
+// @ts-expect-error script Node sans déclarations de types
+import { migrateLayouts } from "../scripts/migrate-layout.mjs";
 import { readValue } from "../src/types/values";
 import { note } from "./fixtures";
 import { settle, startPlugin } from "./helpers";
@@ -148,7 +150,9 @@ describe("TASK-25 reprise des types historiques", () => {
       Type: "select",
       Values: ["À creuser", "En cours", "Traitée", "Abandonnée"],
     });
-    const { plugin, file } = await startPlugin({ ...LEGACY, ...files }, TYPES_ON);
+    // Reprise complète : types (TASK-25), puis dispositions (TASK-10).
+    const migrated = { ...LEGACY, ...files };
+    const { plugin, file } = await startPlugin({ ...migrated, ...migrateLayouts(migrated).files }, TYPES_ON);
     const registry = plugin.module("types")!.registry;
     for (const path of ["Idées · S.md", "Sources · 3.md", "Personnes · 4.md", "Citations · 52.md"]) {
       expect(registry.current.resolveType(path)!.errors, path).toEqual([]);
@@ -228,7 +232,8 @@ describe("TASK-25 reprise des types historiques", () => {
     const vault = loadVault(REAL_VAULT);
     const { files, report, fiches } = migrateVault(vault);
     expect(report.flatMap((r: any) => r.warnings)).toEqual([]);
-    const { plugin, file } = await startPlugin({ ...vault, ...files }, { rootFolder: "Flat Mind", modules: { explorer: true, types: true } });
+    const migrated = { ...vault, ...files };
+    const { plugin, file } = await startPlugin({ ...migrated, ...migrateLayouts(migrated).files }, { rootFolder: "Flat Mind", modules: { explorer: true, types: true } });
     const types = plugin.module("types")!;
     const model = types.registry.current;
     for (const path of model.defs.keys()) expect(model.resolveType(path)!.errors, path).toEqual([]);

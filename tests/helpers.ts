@@ -18,8 +18,17 @@ export async function startPlugin(seed: Record<string, string>, settings: any = 
   app.metadataCache.recomputeLinks();
   const plugin = new FlatMindPlugin(app, { id: "flat-mind" } as any);
   (plugin as any).data = settings;
-  await plugin.onload();
-  (plugin as any).load?.();
+  // Comme Obsidian : load() appelle onload() une seule fois, puis charge les enfants.
+  const onload = plugin.onload.bind(plugin);
+  let loading: Promise<void> = Promise.resolve();
+  plugin.onload = () => {
+    loading = onload();
+    return loading;
+  };
+  (plugin as any).load();
+  await loading;
+  // Enfants ajoutés pendant l'onload asynchrone : chargés comme le ferait Obsidian.
+  (plugin as any).children?.forEach((c: any) => c.load());
   await settle();
   return { app, plugin, file: (path: string) => app.vault.getAbstractFileByPath(path) as TFile };
 }

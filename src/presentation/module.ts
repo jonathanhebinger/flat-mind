@@ -1,7 +1,7 @@
 import { Notice, TFile } from "obsidian";
 import { FeatureModule } from "../core/module";
 import type { TypesModule } from "../types/module";
-import { headerEntries, renderHeader } from "./header";
+import { renderZone } from "./layout-view";
 import { LayoutModal } from "./layout-modal";
 import { PROPERTIES_VIEW, PropertiesView } from "./panel";
 
@@ -19,7 +19,7 @@ export class PresentationModule extends FeatureModule {
     this.addCommand({ id: "panel-open", name: "Ouvrir le panneau des propriétés", callback: () => void this.openPanel() });
     this.addCommand({
       id: "layout-edit",
-      name: "Disposition de l'en-tête du type…",
+      name: "Disposition des fiches du type…",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
         if (!file || !this.plugin.module("types")) return false;
@@ -32,17 +32,20 @@ export class PresentationModule extends FeatureModule {
         return true;
       },
     });
-    const unregister = this.plugin.decorations.addProvider("header", {
-      order: 10,
-      render: (file, el) => {
-        const types = this.plugin.module("types");
-        if (!types) return;
-        const { type } = types.registry.typeOf(file);
-        if (!type || type.header.length === 0) return;
-        renderHeader(this.app, this.notes, el, file, headerEntries(type), () => void this.openPanel());
-      },
-    });
-    this.register(unregister);
+    // Disposition du type : en-tête au-dessus du corps, pied de note en dessous.
+    for (const zone of ["header", "footer"] as const) {
+      const unregister = this.plugin.decorations.addProvider(`layout-${zone}`, {
+        order: 10,
+        position: zone === "header" ? "top" : "bottom",
+        render: (file, el) => {
+          const types = this.plugin.module("types");
+          if (!types) return;
+          const { type } = types.registry.typeOf(file);
+          if (type) renderZone(this, type, file, el, zone, () => void this.openPanel());
+        },
+      });
+      this.register(unregister);
+    }
   }
 
   async openPanel(): Promise<void> {

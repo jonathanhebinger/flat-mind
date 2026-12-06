@@ -4,19 +4,31 @@ import type FlatMindPlugin from "../main";
 export interface DecorationProvider {
   /** Ordre d'affichage (croissant). */
   order: number;
+  /** Au-dessus du corps (par défaut) ou en dessous. */
+  position?: DecorationPosition;
   /** Remplit `el` pour la note `file`. Laisser `el` vide pour ne rien afficher. */
   render(file: TFile, el: HTMLElement, view: MarkdownView): void;
 }
 
+export type DecorationPosition = "top" | "bottom";
 const CONTAINER_CLASS = "flat-mind-decorations";
 
+interface Host {
+  parent: HTMLElement;
+  before: Node | null;
+}
+
 /**
- * Bandeau en tête des notes ouvertes, alimenté par les modules (en-tête de fiche, navigation du journal).
- * Rien n'est écrit dans les fichiers : le bandeau est recalculé à l'affichage.
+ * Bandeaux au-dessus et en dessous du corps des notes ouvertes, alimentés par les modules
+ * (disposition des fiches, navigation du journal), en lecture comme en aperçu en direct. Rien
+ * n'est écrit dans les fichiers : les bandeaux sont recalculés à l'affichage. Un bandeau qui
+ * contient la saisie en cours attend qu'elle le quitte pour être redessiné.
  */
 export class DecorationService extends Component {
   private providers = new Map<string, DecorationProvider>();
   private refreshSoon = debounce(() => this.refreshAll(), 150, true);
+  /** Un rafraîchissement a été différé pendant une saisie. */
+  private deferred = false;
 
   constructor(private plugin: FlatMindPlugin) {
     super();
@@ -29,6 +41,11 @@ export class DecorationService extends Component {
     this.registerEvent(ws.on("active-leaf-change", () => this.refreshSoon()));
     this.registerEvent(this.plugin.app.metadataCache.on("changed", () => this.refreshSoon()));
     this.registerEvent(this.plugin.app.vault.on("rename", () => this.refreshSoon()));
+    this.registerDomEvent(document, "focusout", () => {
+      window.setTimeout(() => {
+        if (this.deferred && !document.activeElement?.closest(`.${CONTAINER_CLASS}`)) this.refreshSoon();
+      }, 50);
+    });
   }
 
   override onunload(): void {
@@ -57,21 +74,26 @@ export class DecorationService extends Component {
   }
 
   private decorate(view: MarkdownView): void {
+    this.deferred = false;
     const file = view.file;
-    const hosts = this.hosts(view);
-    for (const host of hosts) {
-      let container = host.parent.querySelector<HTMLElement>(`:scope > .${CONTAINER_CLASS}`);
+    for (const { position, host } of this.hosts(view)) {
+      const cls = `${CONTAINER_CLASS}.is-${position}`;
+      let container = host.parent.querySelector<HTMLElement>(`:scope > .${cls}`);
       // Hors du dossier Flat Mind : aucun bandeau.
       if (!file || this.providers.size === 0 || !this.plugin.notes.inScope(file.path)) {
         container?.remove();
         continue;
       }
+      if (container?.contains(document.activeElement)) {
+        this.deferred = true;
+        continue;
+      }
       if (!container) {
-        container = createDiv({ cls: CONTAINER_CLASS });
+        container = createDiv({ cls: `${CONTAINER_CLASS} is-${position}` });
         host.parent.insertBefore(container, host.before);
       }
       container.empty();
-      const sorted = [...this.providers.entries()].sort((a, b) => a[1].order - b[1].order);
+      const sorted = [...this.providers.entries()].filter(([, p]) => (p.position ?? "top") === position).sort((a, b) => a[1].order - b[1].order);
       for (const [id, provider] of sorted) {
         const section = container.createDiv({ cls: "flat-mind-decoration", attr: { "data-provider": id } });
         try {
@@ -85,17 +107,33 @@ export class DecorationService extends Component {
     }
   }
 
-  /** Points d'insertion : sous le titre en mode édition et en mode lecture. */
-  private hosts(view: MarkdownView): { parent: HTMLElement; before: Node | null }[] {
-    const result: { parent: HTMLElement; before: Node | null }[] = [];
+  /**
+   * Points d'insertion. Aperçu en direct : juste avant et juste après le contenu éditable.
+   * Lecture : en fin d'en-tête (sous le titre et les propriétés) et en tête du pied de page.
+   */
+  private hosts(view: MarkdownView): { position: DecorationPosition; host: Host }[] {
+    const result: { position: DecorationPosition; host: Host }[] = [];
     const sizer = view.containerEl.querySelector<HTMLElement>(".markdown-source-view .cm-sizer");
     if (sizer) {
       const content = sizer.querySelector(":scope > .cm-contentContainer");
-      result.push({ parent: sizer, before: content });
+      result.push({ position: "top", host: { parent: sizer, before: content } });
+      const after = content?.nextSibling ?? null;
+      // Le bandeau du bas déjà inséré reste le premier après le contenu.
+      result.push({ position: "bottom", host: { parent: sizer, before: after } });
     }
-    const header = view.containerEl.querySelector<HTMLElement>(".markdown-reading-view .mod-header");
-    if (header) result.push({ parent: header, before: null });
-    if (result.length === 0) result.push({ parent: view.contentEl, before: view.contentEl.firstChild });
+    const reading = view.containerEl.querySelector<HTMLElement>(".markdown-reading-view");
+    const header = reading?.querySelector<HTMLElement>(".mod-header");
+    if (header) result.push({ position: "top", host: { parent: header, before: null } });
+    const footer = reading?.querySelector<HTMLElement>(".mod-footer");
+    if (footer) result.push({ position: "bottom", host: { parent: footer, before: footer.firstChild } });
+    else if (reading) {
+      const previewSizer = reading.querySelector<HTMLElement>(".markdown-preview-sizer");
+      if (previewSizer) result.push({ position: "bottom", host: { parent: previewSizer, before: null } });
+    }
+    if (result.length === 0) {
+      result.push({ position: "top", host: { parent: view.contentEl, before: view.contentEl.firstChild } });
+      result.push({ position: "bottom", host: { parent: view.contentEl, before: null } });
+    }
     return result;
   }
 }

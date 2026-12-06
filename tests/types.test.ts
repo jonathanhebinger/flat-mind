@@ -30,9 +30,11 @@ Fields:
     Name: Contexte
     Type: text
     Multiline: true
-Header:
-  - citation_auteurs
-  - citation_sources
+Layout:
+  Header:
+    - citation_auteurs
+    - { Key: citation_sources, Format: list }
+  Footer: [Enfants]
 Template: "[[Citation (template)]]"`),
   "Personne · 4.md": note(`id: "4"
 Name: Personne
@@ -70,7 +72,13 @@ describe("TASK-6 types de notes", () => {
     expect(citation.fields[0].targetPath).toBe("Personne · 4.md");
     expect(citation.fields[0].inverse).toBe("personne_citations");
     expect(citation.fields[3].multiline).toBe(true);
-    expect(citation.header).toEqual(["citation_auteurs", "citation_sources"]);
+    expect(citation.layout).toEqual({
+      header: [
+        { key: "citation_auteurs", format: "inline" },
+        { key: "citation_sources", format: "list" },
+      ],
+      footer: [{ key: "Enfants", format: "inline" }],
+    });
   });
 
   it("une fiche Citation se crée avec ses champs vides et le template, puis l'inverse suit", async () => {
