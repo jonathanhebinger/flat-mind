@@ -2,11 +2,159 @@
 
 Flat Mind est un plugin Obsidian pour naviguer dans des notes à plusieurs parents, éditer des fiches typées et tenir un journal. Cette spécification sert de relais pour le développement.
 
-## Organisation des données
+## Convention des notes
 
-- Les notes restent des fichiers Markdown à plat. Le frontmatter YAML contient les valeurs, le type et les relations nécessaires pour comprendre chaque note. Les modèles définissent les champs. Les valeurs d’une fiche sont explicites dans son propre frontmatter.
-- `Name` est le titre affiché. Sa modification renomme aussi le fichier Markdown au format `<titre> · <id>.md` et met à jour les liens Obsidian. Le suffixe reste stable et correspond à `id`. La valeur `0` est réservée aux notes système créées par défaut et peut être partagée entre elles. Le lien vers le fichier distingue ces notes système. Les alias peuvent servir à la recherche par titre ou ancien titre.
-- `Créé le` contient l’horodatage de création. `Modifié le` est une liste chronologique qui conserve **tous** les horodatages de modification. Chaque modification de contenu observée, dans les propriétés ou le corps de la note, ajoute une entrée. L’écriture de l’historique lui-même ne crée pas d’entrée supplémentaire.
+Cette section fixe la seule convention cible. Le plugin lit et écrit ce format. Les anciens champs du coffre existant relèvent de la reprise (voir [Reprise du coffre existant](#reprise-du-coffre-existant)) et ne font pas partie de la convention.
+
+### Ce que fournit le plugin et ce que l'utilisateur modifie
+
+| Fourni par le plugin, identique dans tous les coffres | Défini et modifié par l'utilisateur |
+| --- | --- |
+| Les clés réservées des fiches : `id`, `Name`, `Type`, `Parents`, `aliases`, `ShowAtRoot`, `HiddenInTree`, `Créé le`, `Modifié le`, et pour le journal `Période`, `Début`, `Fin`. | Les notes de type : leur nom, leurs champs, leur en-tête et leur template. |
+| Les clés réservées des notes de type : `Fields`, `Header`, `Template`, `Extends`, et dans chaque champ `Key`, `Name`, `Type` et ses options. | Les templates : corps de note et valeurs par défaut. |
+| Le nom de fichier `<titre> · <id>.md`, l'attribution de `id`, le format des liens et la liste des [types de champs](#types-de-champs). | Les valeurs des fiches, leurs parents et leur type. |
+| Le maintien de `aliases`, de l'horodatage et des liens inverses. | Les dossiers des réglages et les règles de préremplissage. |
+
+Le plugin ne crée aucune note système. Un coffre neuf ne contient que les types et les templates que l'utilisateur crée.
+
+### Fiche
+
+Une fiche est une note Markdown du dossier Flat Mind. Son frontmatter porte :
+
+| Clé | Contenu |
+| --- | --- |
+| `id` | Identifiant stable en base 36 majuscule, par exemple `55`. Le plugin l'attribue à la création, unique et supérieur aux identifiants existants. Il ne change plus ensuite. |
+| `Name` | Titre affiché. Le fichier s'appelle `<Name> · <id>.md`. Modifier `Name` renomme le fichier et met à jour les liens Obsidian. |
+| `aliases` | Le titre courant, maintenu par le plugin pour la recherche et les liens écrits à la main. |
+| `Type` | Lien vers la note de type, par exemple `"[[Citation · 52\|Citation]]"`. Absent : note sans type, que l'explorateur affiche comme les autres. |
+| `Parents` | Liste de liens vers les notes parents. C'est la seule source de la hiérarchie. Absente ou vide : note sans parent. |
+| `ShowAtRoot`, `HiddenInTree` | Booléens facultatifs de l'explorateur. |
+| `Créé le`, `Modifié le` | Instant de création et liste chronologique de **toutes** les modifications, en ISO 8601 UTC (`2026-12-05T08:30:00Z`). Le module Horodatage les écrit. Chaque modification observée, des propriétés ou du corps, ajoute une entrée. L'écriture de l'historique n'en ajoute pas. |
+| Clés des champs | Une clé par champ du type, avec sa valeur. |
+
+Règles communes :
+
+- **Liens.** Tous les liens de frontmatter s'écrivent `"[[<nom du fichier sans .md>|<titre>]]"`. Le nom de fichier rend le lien univoque. Le titre après la barre reste lisible dans Obsidian.
+- **Valeurs explicites.** La création écrit chaque clé du type. Un champ vide vaut `null`, ou `[]` pour un champ multiple ou une relation. Une clé absente compte comme vide. Le vide est distinct de `false` et de `0`.
+- **Fiche incomplète.** Une fiche peut garder des champs vides ou des clés supplémentaires. Une clé qui n'est plus définie par le type reste dans la fiche : le plugin ne supprime aucune valeur.
+
+### Note de type
+
+Une note de type est une note du dossier Flat Mind dont le frontmatter contient `Fields`, même vide. Elle suit aussi la convention des fiches : elle a `id`, `Name`, et peut avoir des `Parents`. Une note de type peut servir de parent à ses fiches : la choisir comme parent préremplit le type.
+
+| Clé | Contenu |
+| --- | --- |
+| `Fields` | Liste ordonnée des champs. L'ordre de la liste est l'ordre du panneau latéral. |
+| `Header` | Liste facultative des clés affichées en tête de note, dans l'ordre. Elle peut citer les clés de champs et `Parents`, `Type`, `Créé le`, `Modifié le`. |
+| `Template` | Lien facultatif vers une note template. |
+| `Extends` | Lien facultatif vers un type parent, uniquement pour partager des champs (voir [Héritage](#héritage)). |
+
+Chaque champ de `Fields` porte :
+
+| Clé | Contenu |
+| --- | --- |
+| `Key` | Clé YAML de la valeur dans les fiches. Elle reste stable quand le libellé change. Le plugin propose `<type>_<libellé>` en minuscules sans accents, par exemple `citation_auteurs`. Une même clé désigne une seule propriété dans tout le coffre, car Obsidian attribue un seul type de propriété par nom. |
+| `Name` | Libellé affiché. |
+| `Type` | Un des [types de champs](#types-de-champs). |
+| `Multiple` | `true` pour une liste de valeurs. `false` par défaut. |
+| Options du type | `text` : `Multiline` ou `URL`. `select` : `Values`, liste des choix. `relation` : `Target`, lien vers le type cible, et `Inverse` facultatif. |
+
+**Relations et inverse.** Une relation est un champ de type `relation`. Ses valeurs sont toujours une liste de liens, limitée à un lien si `Multiple` vaut `false`. Pour un lien inverse, chacun des deux types déclare son champ, et chaque champ nomme la clé de l'autre dans `Inverse`. Le plugin met alors à jour l'autre côté à chaque ajout ou retrait. Une relation symétrique, entre deux idées liées par exemple, se nomme elle-même dans `Inverse`.
+
+### Exemple : le type Citation et une citation
+
+Note de type `Flat Mind/Citation · 52.md` :
+
+```markdown
+---
+id: "52"
+Name: Citation
+aliases:
+  - Citation
+Parents:
+  - "[[Types · 9|Types]]"
+Fields:
+  - Key: citation_auteurs
+    Name: Auteurs
+    Type: relation
+    Target: "[[Personne · 4|Personne]]"
+    Multiple: true
+    Inverse: personne_citations
+  - Key: citation_sources
+    Name: Sources
+    Type: relation
+    Target: "[[Source · 3|Source]]"
+    Multiple: true
+  - Key: citation_date
+    Name: Date
+    Type: date
+  - Key: citation_contexte
+    Name: Contexte
+    Type: text
+    Multiline: true
+Header:
+  - citation_auteurs
+  - citation_sources
+Template: "[[Citation (template)|Citation (template)]]"
+---
+Une citation relie un texte à ses auteurs et aux sources où elle apparaît.
+```
+
+Le type Personne déclare le côté inverse dans ses propres `Fields` :
+
+```yaml
+  - Key: personne_citations
+    Name: Citations
+    Type: relation
+    Target: "[[Citation · 52|Citation]]"
+    Multiple: true
+    Inverse: citation_auteurs
+```
+
+Template facultatif `Flat Mind/Système/Templates/Citation (template).md`. Ses valeurs de frontmatter servent de valeurs par défaut. Son corps est copié dans la nouvelle fiche, avec `{{title}}`, `{{date}}`, `{{time}}` et `{{datetime}}` remplacés :
+
+```markdown
+---
+citation_contexte: null
+---
+> {{title}}
+
+## Notes
+```
+
+Fiche `Flat Mind/Peu importe qu'un chat soit jaune ou noir, du moment qu'il attrape les souris · 55.md` :
+
+```markdown
+---
+id: "55"
+Name: Peu importe qu'un chat soit jaune ou noir, du moment qu'il attrape les souris
+aliases:
+  - Peu importe qu'un chat soit jaune ou noir, du moment qu'il attrape les souris
+Type: "[[Citation · 52|Citation]]"
+Parents:
+  - "[[Citation · 52|Citation]]"
+citation_auteurs:
+  - "[[Mao · 56|Mao]]"
+citation_sources:
+  - "[[Ce cours sur la Chine devrait être obligatoire (99% ne l’ont jamais eu) · 4Z|Ce cours sur la Chine devrait être obligatoire (99% ne l’ont jamais eu)]]"
+citation_date: null
+citation_contexte: null
+Créé le: 2026-12-06T08:30:00Z
+Modifié le:
+  - 2026-12-06T08:42:10Z
+---
+> Peu importe qu'un chat soit jaune ou noir, du moment qu'il attrape les souris
+
+## Notes
+```
+
+La note `Mao · 56` reçoit `personne_citations: ["[[Peu importe… · 55|Peu importe…]]"]`, maintenu par le plugin. La source n'a pas d'inverse et ne change pas. L'en-tête de la fiche affiche Auteurs puis Sources. Le panneau latéral affiche les quatre champs dans l'ordre de `Fields`.
+
+Le type Citation est autonome : il n'hérite d'aucun type et n'a besoin d'aucune note système.
+
+### Héritage
+
+`Extends` sert seulement quand deux types partagent réellement des champs. Par exemple, si `Livre` et `Podcast` ont tous deux les champs Auteurs et Lien, un type `Source` les déclare une fois, et `Livre` comme `Podcast` portent `Extends: "[[Source · 3|Source]]"`. Les champs hérités passent avant les champs propres dans le panneau. Une fiche `Livre` a `Type: "[[Livre · …|Livre]]"`. Un type sans champ partagé n'utilise pas `Extends`.
 
 ## Dossier Flat Mind
 
@@ -33,7 +181,7 @@ Le plugin ne migre et ne déplace aucun fichier existant. Pour reprendre un coff
 | --- | --- | --- |
 | `bool` | `true` ou `false` | Case à cocher avec action pour vider le champ. |
 | `number` | Nombre YAML entier ou décimal, par exemple `3.5` | Saisie numérique. La virgule locale est acceptée dans l'interface et le nombre reste numérique dans le fichier. |
-| `text` | Chaîne YAML | Saisie courte par défaut. Options `multiligne` pour du texte plus long et `URL` pour un lien externe validé. |
+| `text` | Chaîne YAML | Saisie courte par défaut. Options `Multiline: true` pour du texte plus long et `URL: true` pour un lien externe validé. |
 | `date` | Jour civil `2026-12-05` | Calendrier. |
 | `datetime` | Date et heure locales `2026-12-05T09:30:00` pour une saisie manuelle | Calendrier et champ horaire associés. |
 | `time` | Heure seule, en texte YAML comme `"09:30"` | Champ horaire au format 24 heures. |
@@ -55,19 +203,27 @@ Une relation plusieurs-à-plusieurs peut relier une citation à plusieurs person
 
 Titres de référence `2026-12-05` pour un jour, `2026-W49` pour une semaine ISO, `2026-12` pour un mois et `2026` pour une année. Le frontmatter enregistre le type et les dates de la période. Le raccourci **Aujourd’hui** ouvre la note du jour ou la crée depuis son template. **Précédent** et **Suivant** visent exactement le jour ou la semaine voisine et créent la note si elle manque. Une même période ouvre toujours la même note.
 
-## Reprise du coffre et premier livrable
+## Reprise du coffre existant
 
-1. Partir des liens existants dans `Parents` au pluriel. Le coffre contient aussi `Parent` et `Nom` à côté de `Parents` et `Name`. Les accepter en lecture comme données existantes et décider des règles de reprise avant toute réécriture en masse.
-2. Afficher l’arborescence existante. Vérifier qu’une note portant deux parents s’ouvre depuis ses deux branches et que les deux entrées pointent vers le même fichier.
-3. Ajouter un troisième parent depuis le panneau. Vérifier que les deux parents d’origine restent dans `Parents` et qu’aucun fichier supplémentaire n’est créé. Empêcher la navigation de boucler si les données contiennent un cycle.
+La convention ci-dessus vaut pour toute note créée ou modifiée par le plugin. Le coffre existant suit un format plus ancien. Sa reprise est une intervention ponctuelle, sur une copie d'abord, suivie dans **TASK-17**. Aucun code de compatibilité n'est conservé dans le plugin.
 
-Le frontmatter existant contient aussi `Type`, `Extends`, `Fields`, `Relations`, `FieldOrder` et `Layout`. Ces champs serviront de référence pour la reprise des fiches après l’explorateur.
+| Ancien élément | Traitement à la reprise (TASK-17) |
+| --- | --- |
+| `Parent: "[[Home]]"`, `Nom`, `Concepts: []` | Supprimés une fois vérifié que `Parents` et `Name` portent l'information. Le plugin ne les lit pas. |
+| `Children`, `DerivedRelations` | Supprimés. Les enfants se déduisent de `Parents` ; les inverses sont des champs déclarés. |
+| `Relations` avec `Left`, `Right`, `Mode`, `Authority` | Convertis en champs `relation` dans `Fields`, avec `Target` et `Inverse`. Les clés de valeurs existantes, comme `citations_auteurs`, sont conservées pour ne pas réécrire les fiches. |
+| `id` des champs, `FieldOrder`, `Layout` (`Version`, `Header`, `Footer`, blocs) | Remplacés par l'ordre de `Fields` et par `Header`. |
+| `TypeName`, `DefaultParents` | Le nom du type devient le `Name` de sa note. Le préremplissage passe par les parents et les règles de dossier. |
+| Notes système `System · 0`, `Type · 0`, `File · 0` et `Type: "[[Type · 0]]"`, `Extends: "[[File · 0]]"` | Retirées après reprise. Une note de type se reconnaît à `Fields`. |
+| Notes sans suffixe d'identifiant et liens vers un fichier absent, par exemple `[[Philippe Silberzahn · 42]]` | Renommées au format `<titre> · <id>.md`, ou liens corrigés. |
+| Anciens chemins du journal | Reprise manuelle suivie dans **TASK-14**. |
 
-## Décisions à prendre avant les modules suivants
+## Décisions prises
 
-- Priorité de préremplissage si le dossier et le parent proposent des types différents.
-- Comportement des notes de semaine, de mois et d’année après création par template. Préciser si elles listent automatiquement les notes de la période et si elles reprennent certaines sections.
-- Règle de reprise des anciens chemins du journal et des horodatages déjà présents dans le coffre.
+- **Préremplissage du type à la création.** Le premier parent, dans l'ordre de `Parents`, qui propose un type l'emporte. À défaut, la règle de dossier la plus précise s'applique.
+- **Notes de semaine, de mois et d'année.** Elles affichent les liens vers les notes de la période. Ces liens sont calculés à l'affichage et ne sont jamais écrits dans le fichier.
+- **Anciens chemins du journal et horodatages.** Reprise manuelle, sans code de compatibilité dans le plugin (TASK-14 et TASK-17).
+- **Alias.** `aliases` ne contient que le titre courant ; un renommage remplace l'ancien titre.
 
 ## Développement
 
