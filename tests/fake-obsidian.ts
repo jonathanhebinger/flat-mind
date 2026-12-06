@@ -193,6 +193,11 @@ export class Vault extends Events {
     this.app.metadataCache.move(old, newPath);
     this.trigger("rename", f, old);
   }
+  async delete(f: TFile): Promise<void> {
+    this.files.delete(f.path);
+    this.app.metadataCache.forget(f.path);
+    this.trigger("delete", f);
+  }
   content(path: string): string {
     return this.files.get(path)!.content;
   }
@@ -228,6 +233,10 @@ export class MetadataCache extends Events {
     const entry = this.index(f, content);
     this.recomputeLinks();
     this.trigger("changed", f, content, { frontmatter: entry.frontmatter });
+  }
+  forget(path: string): void {
+    this.cache.delete(path);
+    this.recomputeLinks();
   }
   move(oldPath: string, newPath: string): void {
     const e = this.cache.get(oldPath);

@@ -9,6 +9,7 @@ import { FieldDraft, draftToYaml } from "./definitions";
 import { FieldDefinitionModal } from "./field-modal";
 import type { FieldDef } from "./model";
 import { CreateNoteModal, NewTypeModal, TypeReportModal } from "./ui";
+import { TYPES_VIEW, TypesView } from "./view";
 
 export class TypesModule extends FeatureModule {
   registry!: TypeRegistry;
@@ -62,6 +63,10 @@ export class TypesModule extends FeatureModule {
         );
       }),
     );
+    // Onglet des types, indépendant de l'explorateur.
+    this.registerView(TYPES_VIEW, (leaf) => new TypesView(leaf, this));
+    this.addRibbonIcon("shapes", "Flat Mind : types", () => void this.openTypesView());
+    this.addCommand({ id: "types-view-open", name: "Ouvrir l'onglet des types", callback: () => void this.openTypesView() });
     this.addCommand({ id: "note-create", name: "Nouvelle fiche…", callback: () => this.openCreateModal({}) });
     this.addCommand({
       id: "note-create-child",
@@ -111,7 +116,19 @@ export class TypesModule extends FeatureModule {
   }
 
   /** Fenêtre de création ; `folder` est relatif au dossier Flat Mind (réglage « nouvelles fiches » par défaut). */
-  openCreateModal(init: { parents?: TFile[]; name?: string; folder?: string }): void {
+  async openTypesView(): Promise<void> {
+    const ws = this.app.workspace;
+    let leaf = ws.getLeavesOfType(TYPES_VIEW)[0];
+    if (!leaf) {
+      const created = ws.getLeftLeaf(false);
+      if (!created) return;
+      await created.setViewState({ type: TYPES_VIEW, active: true });
+      leaf = created;
+    }
+    await ws.revealLeaf(leaf);
+  }
+
+  openCreateModal(init: { parents?: TFile[]; name?: string; folder?: string; type?: TFile }): void {
     new CreateNoteModal(this.app, this, init, init.folder ?? this.plugin.settings.types.newNoteFolder).open();
   }
 

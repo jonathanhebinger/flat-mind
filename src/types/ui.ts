@@ -16,12 +16,17 @@ export class CreateNoteModal extends Modal {
   constructor(
     app: App,
     private module: TypesModule,
-    init: { parents?: TFile[]; folder?: string; name?: string },
+    init: { parents?: TFile[]; folder?: string; name?: string; type?: TFile },
     private folder: string,
   ) {
     super(app);
     this.parents = [...(init.parents ?? [])];
     this.name = init.name ?? "";
+    // Type imposé par le contexte (onglet des types) : la suggestion d'après les parents ne s'applique pas.
+    if (init.type) {
+      this.typePath = init.type.path;
+      this.typeTouched = true;
+    }
   }
 
   override onOpen(): void {
@@ -46,6 +51,10 @@ export class CreateNoteModal extends Modal {
       });
     });
     this.reasonEl = contentEl.createDiv({ cls: "setting-item-description flat-mind-reason" });
+    if (this.typeTouched) {
+      this.typeSelect.value = this.typePath ?? "";
+      this.reasonEl.setText("choisi depuis l'onglet des types");
+    }
     const parentsSetting = new Setting(contentEl).setName("Parents");
     parentsSetting.addButton((b) =>
       b.setButtonText("Ajouter un parent").onClick(async () => {

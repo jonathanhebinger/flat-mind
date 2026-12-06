@@ -153,3 +153,18 @@
 .flat-mind-prop.is-draggable:hover .flat-mind-drag-handle { opacity: 1; }
 .flat-mind-prop.is-dragging { opacity: 0.5; }
 .flat-mind-prop.is-drop-target { box-shadow: 0 -2px 0 var(--interactive-accent); }
+
+/* Onglet des types (TASK-21) */
+.flat-mind-types-toolbar { display: flex; justify-content: flex-end; padding: var(--size-4-2); }
+.flat-mind-types-list { display: flex; flex-direction: column; padding: 0 var(--size-4-2); }
+.flat-mind-type-row { display: flex; align-items: center; gap: var(--size-4-2); padding: 2px 0; }
+.flat-mind-type-toggle { flex: none; }
+.flat-mind-type-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flat-mind-type-name.is-link, .flat-mind-type-fiche.is-link { cursor: pointer; }
+.flat-mind-type-name.is-link:hover, .flat-mind-type-fiche.is-link:hover { color: var(--text-accent); }
+.flat-mind-type-extends { color: var(--text-faint); font-size: var(--font-ui-smaller); white-space: nowrap; }
+.flat-mind-type-count { color: var(--text-muted); font-size: var(--font-ui-smaller); font-variant-numeric: tabular-nums; }
+.flat-mind-type-error { color: var(--text-error); display: inline-flex; }
+.flat-mind-type-errors { color: var(--text-error); font-size: var(--font-ui-smaller); padding-inline-start: 28px; }
+.flat-mind-type-fiches { display: flex; flex-direction: column; gap: 2px; padding: 0 0 var(--size-4-2) 28px; }
+.flat-mind-type-new { align-self: flex-start; font-size: var(--font-ui-smaller); }
