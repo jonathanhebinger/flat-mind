@@ -4,16 +4,38 @@ import { setHiddenInTree } from "./parents";
 
 export const EXPLORER_VIEW = "flat-mind-explorer";
 const DRAG_MIME = "application/x-flat-mind-path";
+/** Préfixe des clés de dépliage des dossiers physiques (les clés de notes sont des chemins de branche). */
+const FOLDER_KEY = "dir:";
+
+/** Dossier physique regroupant les notes sans parent visible qu'il contient. */
+interface FolderGroup {
+  /** Chemin relatif au dossier Flat Mind. */
+  path: string;
+  name: string;
+  folders: FolderGroup[];
+  notes: string[];
+}
+
+/** Dossier d'un chemin relatif ("" pour le dossier Flat Mind lui-même). */
+function folderOf(relative: string): string {
+  const i = relative.lastIndexOf("/");
+  return i < 0 ? "" : relative.slice(0, i);
+}
+
+const collator = new Intl.Collator("fr", { numeric: true, sensitivity: "base" });
 
 /**
  * Arborescence multi-parent. Une note apparaît sous chacun de ses parents ; chaque occurrence
- * ouvre le même fichier. Les enfants sont rendus à la demande et une note déjà présente plus
- * haut dans la même branche est affichée comme cycle, sans pouvoir être dépliée.
+ * ouvre le même fichier. Les notes sans parent visible rangées dans un sous-dossier sont
+ * regroupées sous ce dossier physique. Les enfants sont rendus à la demande ; une note déjà
+ * présente plus haut dans la même branche est affichée comme cycle, sans pouvoir être dépliée.
  */
 export class ExplorerView extends ItemView {
   private expanded = new Set<string>();
   private treeEl!: HTMLElement;
   private draggedPath: string | null = null;
+  /** Clé de la ligne qui a le focus clavier, rétablie après chaque rendu. */
+  private focusKey: string | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -50,8 +72,8 @@ export class ExplorerView extends ItemView {
     });
     hiddenBtn.addClass("flat-mind-show-hidden");
     this.syncHiddenButton(hiddenBtn);
-    this.treeEl = root.createDiv({ cls: "flat-mind-tree nav-files-container" });
-    // Dépôt à la racine : rien à faire (une note sans parent est déjà à la racine).
+    this.treeEl = root.createDiv({ cls: "flat-mind-tree nav-files-container", attr: { role: "tree" } });
+    this.treeEl.addEventListener("keydown", (evt) => this.onKeyDown(evt));
     this.registerEvent(this.app.workspace.on("file-open", () => this.markActive()));
     this.render();
   }
@@ -71,7 +93,35 @@ export class ExplorerView extends ItemView {
     setIcon(btn, on ? "eye-off" : "eye");
   }
 
-  /** Redessine l'arbre en conservant les branches dépliées et le défilement. */
+  /** Racines affichées : dossiers physiques des notes sans parent visible, puis notes du niveau supérieur. */
+  private layout(): FolderGroup {
+    const h = this.module.hierarchy;
+    const notes = this.module.notes;
+    const top: FolderGroup = { path: "", name: "", folders: [], notes: [] };
+    const groups = new Map<string, FolderGroup>([["", top]]);
+    const groupFor = (path: string): FolderGroup => {
+      let group = groups.get(path);
+      if (group) return group;
+      const parent = groupFor(folderOf(path));
+      group = { path, name: path.slice(path.lastIndexOf("/") + 1), folders: [], notes: [] };
+      parent.folders.push(group);
+      groups.set(path, group);
+      return group;
+    };
+    for (const root of h.roots) {
+      // Une note épinglée (ShowAtRoot) reste au niveau supérieur, quel que soit son dossier.
+      const folder = h.pinned.has(root) ? "" : folderOf(notes.relativePath(root));
+      groupFor(folder).notes.push(root);
+    }
+    const sort = (group: FolderGroup) => {
+      group.folders.sort((a, b) => collator.compare(a.name, b.name) || a.path.localeCompare(b.path));
+      group.folders.forEach(sort);
+    };
+    sort(top);
+    return top;
+  }
+
+  /** Redessine l'arbre en conservant les branches dépliées, le focus et le défilement. */
   render(): void {
     if (!this.treeEl) return;
     const scroll = this.treeEl.scrollTop;
@@ -87,70 +137,142 @@ export class ExplorerView extends ItemView {
       });
       return;
     }
-    for (const root of h.roots) this.renderNode(root, [], this.treeEl);
+    this.renderGroupContent(this.layout(), this.treeEl);
     this.markActive();
+    this.restoreFocus();
     this.treeEl.scrollTop = scroll;
+  }
+
+  private renderGroupContent(group: FolderGroup, parentEl: HTMLElement): void {
+    for (const folder of group.folders) this.renderFolder(folder, parentEl);
+    this.renderNotes(group.notes, [], parentEl);
+  }
+
+  private renderFolder(group: FolderGroup, parentEl: HTMLElement): void {
+    const key = FOLDER_KEY + group.path;
+    const open = this.expanded.has(key);
+    const item = parentEl.createDiv({ cls: "tree-item nav-folder flat-mind-folder" });
+    if (!open) item.addClass("is-collapsed");
+    const self = item.createDiv({
+      cls: "tree-item-self nav-folder-title is-clickable mod-collapsible flat-mind-folder-row",
+      attr: {
+        "data-folder": group.path,
+        "data-key": key,
+        role: "treeitem",
+        "aria-expanded": String(open),
+        "aria-label": `Dossier ${this.module.notes.scopedPath(group.path)}`,
+        "data-tooltip-position": "right",
+        tabindex: "-1",
+      },
+    });
+    const toggle = self.createDiv({ cls: "tree-item-icon collapse-icon" });
+    setIcon(toggle, "right-triangle");
+    if (!open) toggle.addClass("is-collapsed");
+    const icon = self.createSpan({ cls: "flat-mind-folder-icon" });
+    setIcon(icon, open ? "folder-open" : "folder");
+    self.createDiv({ cls: "tree-item-inner nav-folder-title-content", text: group.name });
+    self.addEventListener("click", () => {
+      this.focusKey = key;
+      this.toggle(key);
+    });
+    if (open) {
+      const childrenEl = item.createDiv({ cls: "tree-item-children nav-folder-children", attr: { role: "group" } });
+      this.renderGroupContent(group, childrenEl);
+    }
+  }
+
+  /** Notes sœurs ; un titre partagé par deux voisines est complété par le dossier de chacune. */
+  private renderNotes(paths: string[], ancestors: string[], parentEl: HTMLElement): void {
+    const notes = this.module.notes;
+    const names = new Map<string, number>();
+    const titles = paths.map((p) => {
+      const file = notes.fileByPath(p);
+      const title = file ? notes.displayName(file) : p;
+      const k = title.toLocaleLowerCase("fr");
+      names.set(k, (names.get(k) ?? 0) + 1);
+      return title;
+    });
+    paths.forEach((path, i) => {
+      const duplicate = (names.get(titles[i].toLocaleLowerCase("fr")) ?? 0) > 1;
+      this.renderNode(path, ancestors, parentEl, duplicate);
+    });
   }
 
   private key(ancestors: string[], path: string): string {
     return [...ancestors, path].join("\u0000");
   }
 
-  private renderNode(path: string, ancestors: string[], parentEl: HTMLElement): void {
+  private renderNode(path: string, ancestors: string[], parentEl: HTMLElement, showFolder: boolean): void {
     const h = this.module.hierarchy;
-    const file = this.module.notes.fileByPath(path);
+    const notes = this.module.notes;
+    const file = notes.fileByPath(path);
     if (!file) return;
     const isCycle = ancestors.includes(path);
     const children = isCycle ? [] : h.treeChildrenOf(path);
     const key = this.key(ancestors, path);
     const open = !isCycle && children.length > 0 && this.expanded.has(key);
+    const relative = notes.relativePath(path);
+    const title = notes.displayName(file);
 
-    const item = parentEl.createDiv({ cls: "tree-item nav-folder flat-mind-node" });
+    const item = parentEl.createDiv({ cls: "tree-item nav-file flat-mind-node" });
     if (!open) item.addClass("is-collapsed");
     const self = item.createDiv({
-      cls: "tree-item-self nav-folder-title is-clickable flat-mind-row",
-      attr: { "data-path": path, draggable: "true" },
+      cls: "tree-item-self nav-file-title is-clickable flat-mind-row",
+      attr: {
+        "data-path": path,
+        "data-key": key,
+        draggable: "true",
+        role: "treeitem",
+        "aria-label": `${title} — ${relative}`,
+        "data-tooltip-position": "right",
+        tabindex: "-1",
+      },
     });
-    self.style.setProperty("--flat-mind-depth", String(ancestors.length));
 
+    // Chevron distinct du titre : il déplie la note ; le titre ouvre le fichier.
     const toggle = self.createDiv({ cls: "tree-item-icon collapse-icon flat-mind-toggle" });
     if (children.length > 0) {
+      self.addClass("mod-collapsible");
+      self.setAttribute("aria-expanded", String(open));
       setIcon(toggle, "right-triangle");
       if (!open) toggle.addClass("is-collapsed");
+      toggle.setAttribute("aria-label", open ? "Replier" : "Déplier");
       toggle.addEventListener("click", (evt) => {
         evt.stopPropagation();
+        this.focusKey = key;
         this.toggle(key);
       });
     } else {
       toggle.addClass("is-leaf");
     }
 
-    self.createDiv({ cls: "tree-item-inner nav-folder-title-content", text: this.module.notes.displayName(file) });
+    const inner = self.createDiv({ cls: "tree-item-inner nav-file-title-content" });
+    inner.createSpan({ cls: "tree-item-inner-text", text: title });
+    if (showFolder) {
+      const folder = folderOf(relative);
+      inner.createSpan({ cls: "tree-item-inner-subtext flat-mind-subtext", text: ` ${folder || "/"}` });
+    }
     const flair = self.createDiv({ cls: "tree-item-flair-outer" });
     const parentCount = h.parentsOf(path).length;
     if (h.hidden.has(path)) {
       self.addClass("is-hidden");
-      const badge = flair.createSpan({ cls: "flat-mind-badge", attr: { "aria-label": "Note masquée (HiddenInTree)" } });
-      setIcon(badge, "eye-off");
+      this.badge(flair, "eye-off", "Note masquée (HiddenInTree)");
     }
     if (isCycle) {
       self.addClass("is-cycle");
-      const badge = flair.createSpan({ cls: "flat-mind-badge", attr: { "aria-label": "Cycle : cette note est déjà un ancêtre dans cette branche" } });
-      setIcon(badge, "repeat");
+      this.badge(flair, "repeat", "Cycle : cette note est déjà un ancêtre dans cette branche");
     } else if (parentCount > 1) {
       flair.createSpan({
         cls: "tree-item-flair flat-mind-badge",
         text: `×${parentCount}`,
-        attr: { "aria-label": `${parentCount} parents` },
+        attr: { "aria-label": `${parentCount} parents`, role: "img" },
       });
     }
     const missing = h.missing.get(path);
-    if (missing?.length) {
-      const warn = flair.createSpan({ cls: "flat-mind-badge mod-warning", attr: { "aria-label": `Parent introuvable : ${missing.join(", ")}` } });
-      setIcon(warn, "alert-triangle");
-    }
+    if (missing?.length) this.badge(flair, "alert-triangle", `Parent introuvable : ${missing.join(", ")}`, "mod-warning");
 
     self.addEventListener("click", (evt) => {
+      this.focusKey = key;
       void this.module.plugin.openFile(file, evt.ctrlKey || evt.metaKey);
     });
     self.addEventListener("auxclick", (evt) => {
@@ -160,15 +282,71 @@ export class ExplorerView extends ItemView {
     this.bindDrag(self, path);
 
     if (open) {
-      const childrenEl = item.createDiv({ cls: "tree-item-children nav-folder-children" });
-      for (const child of children) this.renderNode(child, [...ancestors, path], childrenEl);
+      const childrenEl = item.createDiv({ cls: "tree-item-children nav-folder-children", attr: { role: "group" } });
+      this.renderNotes(children, [...ancestors, path], childrenEl);
     }
+  }
+
+  private badge(parent: HTMLElement, icon: string, label: string, cls = ""): void {
+    const badge = parent.createSpan({ cls: `flat-mind-badge ${cls}`.trim(), attr: { "aria-label": label, role: "img" } });
+    setIcon(badge, icon);
   }
 
   private toggle(key: string): void {
     if (this.expanded.has(key)) this.expanded.delete(key);
     else this.expanded.add(key);
     this.render();
+  }
+
+  // Clavier : flèches haut/bas pour passer d'une ligne à l'autre, droite/gauche pour déplier ou
+  // replier, Entrée pour ouvrir la note ou plier le dossier.
+  private rowsInOrder(): HTMLElement[] {
+    return [...this.treeEl.querySelectorAll<HTMLElement>(".flat-mind-row, .flat-mind-folder-row")];
+  }
+
+  private focusRow(row: HTMLElement | undefined): void {
+    if (!row) return;
+    this.treeEl.querySelectorAll(".has-focus").forEach((el) => el.removeClass("has-focus"));
+    row.addClass("has-focus");
+    this.focusKey = row.dataset.key ?? null;
+    row.focus();
+  }
+
+  private restoreFocus(): void {
+    if (!this.focusKey) return;
+    const row = this.rowsInOrder().find((r) => r.dataset.key === this.focusKey);
+    if (row) row.addClass("has-focus");
+    if (row && this.treeEl.contains(document.activeElement)) row.focus();
+  }
+
+  private onKeyDown(evt: KeyboardEvent): void {
+    const rows = this.rowsInOrder();
+    if (!rows.length) return;
+    const index = rows.findIndex((r) => r.dataset.key === this.focusKey);
+    const row = rows[index];
+    const key = row?.dataset.key;
+    const collapsible = row?.hasClass("mod-collapsible") && !row.hasClass("is-cycle");
+    switch (evt.key) {
+      case "ArrowDown":
+        this.focusRow(rows[Math.min(index + 1, rows.length - 1)]);
+        break;
+      case "ArrowUp":
+        this.focusRow(rows[Math.max(index - 1, 0)]);
+        break;
+      case "ArrowRight":
+        if (key && collapsible && !this.expanded.has(key)) this.toggle(key);
+        else this.focusRow(rows[index + 1]);
+        break;
+      case "ArrowLeft":
+        if (key && this.expanded.has(key)) this.toggle(key);
+        break;
+      case "Enter":
+        row?.click();
+        break;
+      default:
+        return;
+    }
+    evt.preventDefault();
   }
 
   private bindDrag(el: HTMLElement, path: string): void {
@@ -180,18 +358,18 @@ export class ExplorerView extends ItemView {
     });
     el.addEventListener("dragend", () => {
       this.draggedPath = null;
-      this.treeEl.querySelectorAll(".is-drop-target").forEach((n) => n.removeClass("is-drop-target"));
+      this.treeEl.querySelectorAll(".is-being-dragged-over").forEach((n) => n.removeClass("is-being-dragged-over"));
     });
     el.addEventListener("dragover", (evt) => {
       if (!this.draggedSource()) return;
       evt.preventDefault();
       if (evt.dataTransfer) evt.dataTransfer.dropEffect = "link";
-      el.addClass("is-drop-target");
+      el.addClass("is-being-dragged-over");
     });
-    el.addEventListener("dragleave", () => el.removeClass("is-drop-target"));
+    el.addEventListener("dragleave", () => el.removeClass("is-being-dragged-over"));
     el.addEventListener("drop", (evt) => {
       evt.preventDefault();
-      el.removeClass("is-drop-target");
+      el.removeClass("is-being-dragged-over");
       const source = evt.dataTransfer?.getData(DRAG_MIME) || this.draggedSource();
       this.draggedPath = null;
       if (!source) return;
@@ -265,19 +443,23 @@ export class ExplorerView extends ItemView {
     });
   }
 
-  /** Déplie la première branche menant à la note active. */
+  /** Déplie les dossiers et la première branche visible menant à la note active. */
   revealActive(): void {
     const active = this.app.workspace.getActiveFile();
     if (!active) return;
     const h = this.module.hierarchy;
-    // Remonter le premier chemin de parents jusqu'à une racine, sans boucler.
-    const chain: string[] = [active.path];
-    const seen = new Set(chain);
-    let current = active.path;
+    if (!this.module.notes.inScope(active.path)) {
+      new Notice("Cette note est hors du dossier Flat Mind.");
+      return;
+    }
     if (h.isMasked(active.path)) {
       new Notice("Cette note est masquée dans l'explorateur (HiddenInTree).");
       return;
     }
+    // Remonter le premier chemin de parents visibles jusqu'à une racine, sans boucler.
+    const chain: string[] = [active.path];
+    const seen = new Set(chain);
+    let current = active.path;
     while (!h.roots.includes(current)) {
       const next = h.treeParentsOf(current).find((p) => !seen.has(p));
       if (!next) break;
@@ -285,7 +467,14 @@ export class ExplorerView extends ItemView {
       seen.add(next);
       current = next;
     }
+    // La racine de la branche est peut-être regroupée sous un dossier physique.
+    if (!h.pinned.has(chain[0])) {
+      const folder = folderOf(this.module.notes.relativePath(chain[0]));
+      const parts = folder ? folder.split("/") : [];
+      for (let i = 1; i <= parts.length; i++) this.expanded.add(FOLDER_KEY + parts.slice(0, i).join("/"));
+    }
     for (let i = 0; i < chain.length - 1; i++) this.expanded.add(this.key(chain.slice(0, i), chain[i]));
+    this.focusKey = this.key(chain.slice(0, -1), active.path);
     this.render();
     this.treeEl.querySelector(".flat-mind-row.is-active")?.scrollIntoView({ block: "center" });
   }

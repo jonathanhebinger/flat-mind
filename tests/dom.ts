@@ -53,6 +53,7 @@ export function installDomHelpers(): void {
   P.setAttr = function (k: string, v: string) {
     this.setAttribute(k, v);
   };
+  P.scrollIntoView ??= function () {};
   P.toggle = function (show: boolean) {
     this.style.display = show ? "" : "none";
   };
