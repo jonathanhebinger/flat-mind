@@ -1,4 +1,4 @@
-import { normalizeTimestamp } from "../core/dates";
+import { normalizeInstant } from "../core/dates";
 import { toList } from "../core/links";
 
 export const CREATED_KEY = "Créé le";
@@ -59,12 +59,12 @@ export function stableStringify(value: unknown): string {
 /**
  * Ajoute les horodatages observés à l'historique existant.
  * Les valeurs existantes sont conservées telles quelles (une valeur seule devient une liste) ;
- * une entrée identique à la dernière (même minute) n'est pas répétée.
+ * une entrée identique à la dernière (même seconde) n'est pas répétée.
  */
 export function appendHistory(existing: unknown, observed: string[]): unknown[] {
   const list: unknown[] = toList(existing);
   for (const ts of observed) {
-    const last = list.length ? normalizeTimestamp(list[list.length - 1]) : null;
+    const last = list.length ? normalizeInstant(list[list.length - 1]) : null;
     if (last !== ts) list.push(ts);
   }
   return list;

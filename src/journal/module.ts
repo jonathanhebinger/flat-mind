@@ -1,5 +1,5 @@
 import { Notice, TFile, normalizePath, setIcon } from "obsidian";
-import { formatDate, formatTimestamp, today } from "../core/dates";
+import { formatDate, formatInstant, today } from "../core/dates";
 import { composeBasename } from "../core/links";
 import { FeatureModule } from "../core/module";
 import { composeNote, fillTemplate, splitTemplate, templateVars } from "../types/creation";
@@ -134,7 +134,7 @@ export class JournalModule extends FeatureModule {
     const fm: Record<string, unknown> = { id, Name: period.title, ...periodFrontmatter(period), aliases: [period.title] };
     const parent = this.journalParent();
     if (parent) fm.Parents = [this.notes.linkTo(parent, path)];
-    if (this.plugin.isEnabled("timestamps")) fm["Créé le"] = formatTimestamp();
+    if (this.plugin.isEnabled("timestamps")) fm["Créé le"] = formatInstant();
     let body = "";
     const templatePath = this.plugin.settings.journal.templates[period.kind];
     if (templatePath) {

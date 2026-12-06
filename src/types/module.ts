@@ -1,6 +1,6 @@
 import { Menu, Notice, TAbstractFile, TFile, TFolder, normalizePath } from "obsidian";
 import { composeBasename, toList } from "../core/links";
-import { formatTimestamp } from "../core/dates";
+import { formatInstant } from "../core/dates";
 import { FeatureModule } from "../core/module";
 import { NoteCreator, composeNote, slug } from "./creation";
 import type { FieldKind } from "./model";
@@ -210,7 +210,7 @@ export class TypesModule extends FeatureModule {
     fm.Parents = parent ? [this.notes.linkTo(parent, path)] : [];
     if (extendsFile) fm.Extends = this.notes.linkTo(extendsFile, path);
     fm.Fields = [];
-    if (this.plugin.isEnabled("timestamps")) fm["Créé le"] = formatTimestamp();
+    if (this.plugin.isEnabled("timestamps")) fm["Créé le"] = formatInstant();
     try {
       if (folder && !this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder);
       return await this.app.vault.create(path, composeNote(fm, ""));

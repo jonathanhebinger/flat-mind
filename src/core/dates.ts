@@ -48,6 +48,19 @@ export function formatTimestamp(at: Date = new Date()): string {
   return `${pad(at.getFullYear(), 4)}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 
+/** Instant ISO 8601 en UTC à la seconde, par exemple `2026-12-05T08:30:00Z` : `Créé le` et `Modifié le`. */
+export function formatInstant(at: Date = new Date()): string {
+  return at.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+/** Instant lu dans le frontmatter : texte tel quel, ou objet Date ramené au format de formatInstant. */
+export function normalizeInstant(value: unknown): string | null {
+  if (value instanceof Date && !isNaN(value.getTime())) return formatInstant(value);
+  if (typeof value !== "string") return null;
+  const v = value.trim();
+  return v || null;
+}
+
 /** Normalise une valeur date/heure lue dans le frontmatter (Date ou texte) vers `YYYY-MM-DDTHH:mm`. */
 export function normalizeTimestamp(value: unknown): string | null {
   if (value instanceof Date && !isNaN(value.getTime())) {

@@ -1,6 +1,6 @@
 import { App, TFile, getFrontMatterInfo, normalizePath, parseYaml, stringifyYaml } from "obsidian";
 import { composeBasename } from "../core/links";
-import { formatDate, formatTimestamp, today } from "../core/dates";
+import { formatDate, formatInstant, formatTimestamp, today } from "../core/dates";
 import type { NoteService } from "../core/notes";
 import type { FolderTypeRule } from "../settings";
 import { emptyValue } from "./model";
@@ -113,7 +113,7 @@ export class NoteCreator {
     if (options.type) fm.Type = this.notes.linkTo(options.type, path);
     fm.Parents = options.parents.map((p) => this.notes.linkTo(p, path));
     fm.aliases = [name];
-    if (options.stampCreation) fm["Créé le"] = formatTimestamp();
+    if (options.stampCreation) fm["Créé le"] = formatInstant();
 
     let body = "";
     const resolved = options.type ? this.registry.current.resolveType(options.type.path) : null;

@@ -1,5 +1,5 @@
 import { ItemView, Notice, TFile, WorkspaceLeaf, debounce, setIcon } from "obsidian";
-import { normalizeTimestamp } from "../core/dates";
+import { normalizeInstant } from "../core/dates";
 import { parseLink, toList } from "../core/links";
 import { rawParents } from "../explorer/hierarchy";
 import { ParentService, describeAddParent } from "../explorer/parents";
@@ -235,17 +235,17 @@ export class PropertiesView extends ItemView {
 
     if (fm.id !== undefined) this.row(section, "id").createSpan({ cls: "flat-mind-readonly", text: String(fm.id) });
     if (fm[CREATED_KEY] !== undefined) {
-      this.row(section, CREATED_KEY).createSpan({ cls: "flat-mind-readonly", text: normalizeTimestamp(fm[CREATED_KEY]) ?? String(fm[CREATED_KEY]) });
+      this.row(section, CREATED_KEY).createSpan({ cls: "flat-mind-readonly", text: normalizeInstant(fm[CREATED_KEY]) ?? String(fm[CREATED_KEY]) });
     }
     const history = toList(fm[MODIFIED_KEY]);
     if (history.length) {
       const cell = this.row(section, MODIFIED_KEY);
       const details = cell.createEl("details");
       details.createEl("summary", {
-        text: `${normalizeTimestamp(history[history.length - 1]) ?? String(history[history.length - 1])} (${history.length})`,
+        text: `${normalizeInstant(history[history.length - 1]) ?? String(history[history.length - 1])} (${history.length})`,
       });
       const ul = details.createEl("ul", { cls: "flat-mind-value-list" });
-      for (const h of [...history].reverse()) ul.createEl("li", { text: normalizeTimestamp(h) ?? String(h) });
+      for (const h of [...history].reverse()) ul.createEl("li", { text: normalizeInstant(h) ?? String(h) });
     }
   }
 

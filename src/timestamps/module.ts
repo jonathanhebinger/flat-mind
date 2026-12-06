@@ -1,5 +1,5 @@
 import { TAbstractFile, TFile, parseYaml } from "obsidian";
-import { formatTimestamp } from "../core/dates";
+import { formatInstant } from "../core/dates";
 import { FeatureModule } from "../core/module";
 import { CREATED_KEY, MODIFIED_KEY, appendHistory, contentFingerprint } from "./history";
 
@@ -7,8 +7,8 @@ const WRITE_DELAY = 4000;
 
 /**
  * Historique des modifications dans le frontmatter des fiches gérées (`id`, `Type` ou `Période`).
- * Chaque modification de contenu observée (propriétés ou corps) ajoute un horodatage à la minute
- * dans `Modifié le`. L'écriture est différée de quelques secondes pour ne pas gêner la saisie ;
+ * Chaque modification de contenu observée (propriétés ou corps) ajoute un instant ISO 8601 UTC
+ * à la seconde dans `Modifié le`. L'écriture est différée de quelques secondes pour ne pas gêner la saisie ;
  * les horodatages observés entre-temps sont tous conservés.
  */
 export class TimestampsModule extends FeatureModule {
@@ -85,7 +85,7 @@ export class TimestampsModule extends FeatureModule {
     const previous = this.fingerprints.get(file.path);
     this.fingerprints.set(file.path, next);
     if (previous === undefined || previous === next) return;
-    this.observe(file.path, formatTimestamp());
+    this.observe(file.path, formatInstant());
   }
 
   /** Enregistre une modification observée et programme l'écriture. */
@@ -122,7 +122,7 @@ export class TimestampsModule extends FeatureModule {
       await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
         // Reprise : une fiche sans « Créé le » reçoit la date de création du fichier.
         if (fm[CREATED_KEY] === undefined || fm[CREATED_KEY] === null || fm[CREATED_KEY] === "") {
-          fm[CREATED_KEY] = formatTimestamp(new Date(file.stat.ctime));
+          fm[CREATED_KEY] = formatInstant(new Date(file.stat.ctime));
         }
         fm[MODIFIED_KEY] = appendHistory(fm[MODIFIED_KEY], observed);
       });

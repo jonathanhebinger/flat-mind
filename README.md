@@ -228,6 +228,7 @@ Le script ne touche qu'à `Fields`, `Relations`, `FieldOrder` et aux jetons de `
 | `TypeName`, `DefaultParents` | Le nom du type devient le `Name` de sa note. Le préremplissage passe par les parents et les règles de dossier. |
 | Notes système `System · 0`, `Type · 0`, `File · 0` et `Type: "[[Type · 0]]"`, `Extends: "[[File · 0]]"` | Retirées après reprise. Une note de type se reconnaît à `Fields`. |
 | Notes sans suffixe d'identifiant et liens vers un fichier absent, par exemple `[[Philippe Silberzahn · 42]]` | Renommées au format `<titre> · <id>.md`, ou liens corrigés. |
+| `Créé le`, `Modifié le` en heure locale à la minute (`2026-12-06T11:55`), écrits avant TASK-11 | Fait (TASK-11) : convertis en instants UTC (`2026-12-06T10:55:00Z`) par `node scripts/migrate-timestamps.mjs "<coffre>/Flat Mind" [--write]`, en lisant l'heure dans le fuseau de la machine. Rejouable. Une fiche gérée sans `Créé le` le reçoit à sa prochaine modification, depuis la date de création du fichier ; une valeur seule de `Modifié le` devient une liste. |
 | Anciens chemins du journal | Reprise manuelle suivie dans **TASK-14**. |
 
 ## Décisions prises
