@@ -2,6 +2,7 @@ import { Notice, Plugin, TFile } from "obsidian";
 import { DecorationService } from "./core/decorations";
 import type { FeatureModule, ModuleId } from "./core/module";
 import { NoteService } from "./core/notes";
+import { ReferenceService } from "./core/references";
 import { ExplorerModule } from "./explorer/module";
 import { IdentityModule } from "./identity/module";
 import { JournalModule } from "./journal/module";
@@ -24,12 +25,29 @@ export default class FlatMindPlugin extends Plugin {
   override settings!: FlatMindSettings;
   notes!: NoteService;
   decorations!: DecorationService;
+  references!: ReferenceService;
   private active = new Map<ModuleId, FeatureModule>();
 
   override async onload(): Promise<void> {
     this.settings = mergeSettings(await this.loadData());
     this.notes = new NoteService(this.app, () => this.settings.rootFolder);
     this.decorations = this.addChild(new DecorationService(this));
+    this.references = this.addChild(new ReferenceService(this));
+    this.addCommand({
+      id: "note-delete",
+      name: "Supprimer la note active…",
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file || file.extension !== "md" || !this.notes.inScope(file.path)) return false;
+        if (!checking) void this.references.deleteWithConfirmation(file);
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "references-retry",
+      name: "Relancer le nettoyage des liens vers les notes supprimées",
+      callback: () => void this.references.retry(),
+    });
     this.addSettingTab(new FlatMindSettingTab(this.app, this));
     this.app.workspace.onLayoutReady(() => {
       for (const info of MODULES) {
@@ -111,6 +129,8 @@ export default class FlatMindPlugin extends Plugin {
     try {
       this.active.set(id, module);
       this.addChild(module);
+      // Les champs relation viennent du module Types : index des liens à refaire.
+      this.references?.rebuild();
     } catch (error) {
       this.active.delete(id);
       console.error(`Flat Mind: impossible d'activer ${id}`, error);
@@ -123,6 +143,7 @@ export default class FlatMindPlugin extends Plugin {
     if (!module) return;
     this.active.delete(id);
     this.removeChild(module);
+    this.references?.rebuild();
   }
 
   /** Ouvre une note dans l'onglet actif (ou un nouvel onglet). */

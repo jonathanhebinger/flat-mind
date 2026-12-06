@@ -279,6 +279,10 @@ export class MetadataCache extends Events {
 
 export class FileManager {
   constructor(public app: App) {}
+  /** Mise à la corbeille : suppression du fichier et événement « delete ». */
+  async trashFile(f: TFile): Promise<void> {
+    await this.app.vault.delete(f);
+  }
   async processFrontMatter(f: TFile, fn: (fm: any) => void): Promise<void> {
     const content = await this.app.vault.read(f);
     const m = FM.exec(content);
@@ -423,6 +427,11 @@ export class MenuItem {
     return this;
   }
   setSection() {
+    return this;
+  }
+  warning = false;
+  setWarning(w: boolean) {
+    this.warning = w;
     return this;
   }
   onClick(cb: () => any) {

@@ -446,6 +446,14 @@ export class ExplorerView extends ItemView {
           .onClick(() => types.openCreateModal({ parents: [file] })),
       );
     }
+    menu.addSeparator();
+    menu.addItem((i) =>
+      i
+        .setTitle("Supprimer la note…")
+        .setIcon("trash-2")
+        .setWarning(true)
+        .onClick(() => this.module.plugin.references.deleteWithConfirmation(file)),
+    );
     menu.showAtMouseEvent(evt);
   }
 
