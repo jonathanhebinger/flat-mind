@@ -8,22 +8,20 @@ import type { FieldDef, ResolvedType, TypeModel } from "../types/model";
 import { FIELD_KINDS, TYPE_DEFINITION_KEYS } from "../types/model";
 import { readValue } from "../types/values";
 import { chooseNote, confirm, prompt } from "../ui/suggest";
-import {
-  checkboxControl,
-  chip,
-  datetimeInput,
-  datetimeListControl,
-  iconButton,
-  numberControl,
-  renderValue,
-  selectControl,
-  textControl,
-} from "./controls";
+import { chip, iconButton, renderValue } from "./controls";
+import { valueEditor } from "./inline-edit";
 import type { PresentationModule } from "./module";
 
 export const PROPERTIES_VIEW = "flat-mind-properties";
 
 const BASE_KEYS = ["Name", "Type", "Parents", "id", CREATED_KEY, MODIFIED_KEY];
+
+/** Définition implicite d'une propriété hors type (Name, autres propriétés), pour l'éditer comme un champ. */
+function looseField(key: string, kind: FieldDef["kind"], multiple = false): FieldDef {
+  return { key, token: key, name: key, kind, multiple, multiline: false, url: false, options: [], targetRaw: undefined, targetPath: null, inverse: null, ownerPath: "" };
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /**
  * Panneau latéral : toutes les propriétés de la note active, éditables avec un contrôle adapté.
@@ -53,6 +51,8 @@ export function describeField(model: TypeModel, f: FieldDef): string {
 export class PropertiesView extends ItemView {
   private file: TFile | null = null;
   private dirty = false;
+  /** Champ en cours de glisser-déposer dans la section du type. */
+  private dragged: FieldDef | null = null;
   private parents: ParentService;
   private renderSoon = debounce(() => this.render(), 200, true);
 
@@ -117,16 +117,18 @@ export class PropertiesView extends ItemView {
     this.renderSoon();
   }
 
-  private async setProperty(key: string, value: unknown): Promise<void> {
+  private async setProperty(key: string, value: unknown): Promise<boolean> {
     const file = this.file;
-    if (!file) return;
+    if (!file) return false;
     try {
       await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
         fm[key] = value === "" ? null : value;
       });
+      return true;
     } catch (error) {
       console.error(error);
       new Notice(`Enregistrement impossible de « ${key} ».`);
+      return false;
     }
   }
 
@@ -164,8 +166,8 @@ export class PropertiesView extends ItemView {
       // Ordre de `Fields` : champs hérités d'abord.
       for (const field of type.fields) {
         used.add(field.key);
-        if (field.kind === "relation") this.renderRelation(section, file, field);
-        else this.renderField(section, file, field, fm[field.key]);
+        const cell = field.kind === "relation" ? this.renderRelation(section, file, field) : this.renderField(section, field, fm[field.key]);
+        this.draggable(cell.parentElement!, field);
       }
     }
 
@@ -208,8 +210,8 @@ export class PropertiesView extends ItemView {
 
   private renderBase(section: HTMLElement, file: TFile, fm: Record<string, unknown>, type: ResolvedType | null): void {
     const notes = this.module.notes;
-    textControl(this.row(section, "Name", "Titre affiché ; le modifier renomme le fichier."), fm.Name ?? "", (v) =>
-      this.setProperty("Name", String(v).trim() || null),
+    this.editable(this.row(section, "Name", "Titre affiché ; le modifier renomme le fichier."), looseField("Name", "text"), fm.Name, (v) =>
+      this.setProperty("Name", v),
     );
 
     const typeCell = this.row(section, "Type");
@@ -269,29 +271,130 @@ export class PropertiesView extends ItemView {
     }
   }
 
-  private renderField(section: HTMLElement, file: TFile, field: FieldDef, value: unknown): void {
+  private renderField(section: HTMLElement, field: FieldDef, value: unknown): HTMLElement {
     const cell = this.row(section, field.name, `${field.key} · ${field.kind}${field.multiple ? " · liste" : ""}`);
-    const commit = (v: unknown) => this.setProperty(field.key, v);
-    const read = readValue(field, value);
-    if (read.state === "invalid") cell.createDiv({ cls: "flat-mind-warning", text: `Valeur conservée mais invalide : ${read.reason}.` });
-    switch (field.kind) {
-      case "number":
-        if (!field.multiple) return numberControl(cell, value, commit);
-        break;
-      case "bool":
-        if (!field.multiple) return checkboxControl(cell, value, commit);
-        break;
-      case "select":
-        return selectControl(cell, field, value, commit);
-      case "datetime":
-        if (field.multiple) return datetimeListControl(cell, value, commit);
-        datetimeInput(cell, value, commit);
-        return;
-    }
-    textControl(cell, Array.isArray(value) ? value.join(", ") : value, commit);
+    this.editable(cell, field, value, (v) => this.setProperty(field.key, v));
+    return cell;
   }
 
-  private renderRelation(section: HTMLElement, file: TFile, e: FieldDef): void {
+  /**
+   * Valeur en lecture ; un clic la passe en édition sur place avec le contrôle du champ. Entrée
+   * ou ✓ enregistre, Échap ou Annuler rend la valeur enregistrée. Une saisie refusée par la
+   * définition du champ s'affiche en erreur dans la ligne et rien n'est écrit.
+   */
+  private editable(cell: HTMLElement, field: FieldDef, stored: unknown, commit: (v: unknown) => Promise<boolean>): void {
+    const show = () => {
+      cell.empty();
+      cell.removeClass("is-editing");
+      const read = readValue(field, stored);
+      if (read.state === "invalid") cell.createDiv({ cls: "flat-mind-warning", text: `Valeur conservée mais invalide : ${read.reason}.` });
+      const display = cell.createDiv({ cls: "flat-mind-prop-display is-clickable", attr: { tabindex: "0", "aria-label": "Modifier" } });
+      this.displayValue(display, field, stored);
+      display.addEventListener("click", (e) => {
+        if (!(e.target as HTMLElement).closest("a")) edit();
+      });
+      display.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        edit();
+      });
+    };
+    const edit = () => {
+      cell.empty();
+      cell.addClass("is-editing");
+      const editor = valueEditor(cell, field, stored);
+      const error = cell.createDiv({ cls: "flat-mind-prop-error mod-warning" });
+      error.toggle(false);
+      const actions = cell.createDiv({ cls: "flat-mind-edit-actions" });
+      const save = async () => {
+        const parsed = editor.read();
+        if (!parsed.ok) {
+          error.setText(parsed.error);
+          error.toggle(true);
+          return;
+        }
+        if (!same(parsed.value, stored) && (await commit(parsed.value))) stored = parsed.value;
+        show();
+      };
+      iconButton(actions, "check", "Enregistrer", save).addClass("flat-mind-edit-save");
+      iconButton(actions, "x", "Annuler", show).addClass("flat-mind-edit-cancel");
+      editor.el.addEventListener("keydown", (e) => {
+        const multiline = (e.target as HTMLElement).tagName === "TEXTAREA";
+        if (e.key === "Enter" && (!multiline || e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          void save();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          show();
+        }
+      });
+      editor.focus();
+    };
+    show();
+  }
+
+  private displayValue(el: HTMLElement, field: FieldDef, value: unknown): void {
+    if (value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0)) {
+      el.createSpan({ cls: "flat-mind-empty", text: "—" });
+      return;
+    }
+    if (field.kind === "text" && field.url && typeof value === "string") {
+      el.createEl("a", { cls: "external-link", text: value, attr: { href: value, target: "_blank", rel: "noopener" } });
+      return;
+    }
+    if (field.kind === "text" && field.multiline && typeof value === "string") {
+      el.createDiv({ cls: "flat-mind-multiline", text: value });
+      return;
+    }
+    renderValue(this.app, this.module.notes, el, value, this.file?.path ?? "");
+  }
+
+  /**
+   * Glisser-déposer d'une ligne du type : l'ordre est celui de `Fields` du type qui définit le
+   * champ. Une ligne ne se dépose que sur un champ du même type propriétaire.
+   */
+  private draggable(row: HTMLElement, field: FieldDef): void {
+    const types = this.module.types;
+    const owner = types.registry.current.defs.get(field.ownerPath)?.name ?? field.ownerPath;
+    row.addClass("is-draggable");
+    row.setAttr("data-key", field.key);
+    const label = row.querySelector<HTMLElement>(".flat-mind-prop-label")!;
+    const handle = label.createSpan({ cls: "flat-mind-drag-handle", attr: { "aria-label": `Glisser pour réordonner les champs de « ${owner} »` } });
+    setIcon(handle, "grip-vertical");
+    label.prepend(handle);
+    // Rendre la ligne déplaçable seulement depuis la poignée : la sélection dans les saisies reste libre.
+    handle.addEventListener("mousedown", () => (row.draggable = true));
+    const accepts = () => !!this.dragged && this.dragged.key !== field.key && this.dragged.ownerPath === field.ownerPath;
+    row.addEventListener("dragstart", (e) => {
+      this.dragged = field;
+      e.dataTransfer?.setData("text/plain", field.key);
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+      row.addClass("is-dragging");
+    });
+    row.addEventListener("dragend", () => {
+      row.draggable = false;
+      row.removeClass("is-dragging");
+      this.dragged = null;
+    });
+    row.addEventListener("dragover", (e) => {
+      if (!accepts()) return;
+      e.preventDefault();
+      row.addClass("is-drop-target");
+    });
+    row.addEventListener("dragleave", () => row.removeClass("is-drop-target"));
+    row.addEventListener("drop", (e) => {
+      row.removeClass("is-drop-target");
+      if (!accepts()) return;
+      e.preventDefault();
+      const moved = this.dragged!;
+      this.dragged = null;
+      const typeFile = this.module.notes.fileByPath(field.ownerPath);
+      if (typeFile) void types.moveField(typeFile, moved.key, field.key);
+    });
+  }
+
+  private renderRelation(section: HTMLElement, file: TFile, e: FieldDef): HTMLElement {
     const notes = this.module.notes;
     const sync = this.module.types.relations;
     const hint = e.inverse ? `${e.key} · inverse écrit dans ${e.inverse}` : `${e.key} · sans inverse`;
@@ -315,6 +418,7 @@ export class PropertiesView extends ItemView {
       const target = await chooseNote(this.app, notes, candidates, e.name);
       if (target) await sync.addTarget(file, e, target);
     });
+    return cell;
   }
 
   private renderTypeDefinition(section: HTMLElement, file: TFile): void {
@@ -375,33 +479,18 @@ export class PropertiesView extends ItemView {
     actions.createEl("button", { text: "Disposition de l'en-tête" }).addEventListener("click", () => this.module.openLayoutEditor(file));
   }
 
+  /** Propriété hors type : éditée d'après la forme de sa valeur (booléen, nombre, texte, liste). */
   private renderGeneric(section: HTMLElement, key: string, value: unknown): void {
     const cell = this.row(section, key);
     const commit = (v: unknown) => this.setProperty(key, v);
-    if (typeof value === "boolean") return checkboxControl(cell, value, commit);
-    if (typeof value === "number") return numberControl(cell, value, commit);
-    if (value === null || value === undefined || typeof value === "string") {
-      textControl(cell, value ?? "", commit);
-      return;
-    }
-    if (Array.isArray(value) && value.every((v) => v === null || ["string", "number"].includes(typeof v))) {
-      const list = value.map((v) => (v === null ? "" : String(v)));
-      const chips = cell.createDiv({ cls: "flat-mind-chips" });
-      list.forEach((v, i) => {
-        const target = parseLink(v)?.explicit && this.file ? this.module.notes.resolve(v, this.file.path) : null;
-        chip(
-          chips,
-          target ? this.module.notes.displayName(target) : parseLink(v)?.display ?? v,
-          target ? () => this.module.plugin.openFile(target) : null,
-          () => commit(list.filter((_, j) => j !== i)),
-        );
-      });
-      iconButton(cell, "plus", "Ajouter une valeur", async () => {
-        const v = await prompt(this.app, `Ajouter à « ${key} »`);
-        if (v !== null && v.trim()) await commit([...list, v.trim()]);
-      });
-      return;
-    }
+    const scalars = Array.isArray(value) && value.every((v) => v === null || ["string", "number"].includes(typeof v));
+    let field: FieldDef | null = null;
+    if (typeof value === "boolean") field = looseField(key, "bool");
+    else if (typeof value === "number") field = looseField(key, "number");
+    else if (value === null || value === undefined || typeof value === "string") field = looseField(key, "text");
+    else if (scalars && (value as unknown[]).every((v) => typeof v === "number")) field = looseField(key, "number", true);
+    else if (scalars) field = looseField(key, "text", true);
+    if (field) return this.editable(cell, field, value, commit);
     // Objets : lecture seule.
     renderValue(this.app, this.module.notes, cell, value, this.file?.path ?? "");
   }

@@ -121,3 +121,20 @@
   min-height: 6em;
   width: 100%;
 }
+
+/* Panneau : édition sur place (TASK-9). */
+.flat-mind-prop-display { flex: 1; min-width: 0; min-height: 1.6em; padding: 2px var(--size-4-1); border-radius: var(--radius-s); cursor: text; overflow-wrap: anywhere; }
+.flat-mind-prop-display:hover, .flat-mind-prop-display:focus-visible { background: var(--background-modifier-hover); }
+.flat-mind-multiline { white-space: pre-wrap; }
+.flat-mind-prop-value.is-editing { flex-direction: column; align-items: stretch; }
+.flat-mind-editor .flat-mind-input, .flat-mind-editor textarea { width: 100%; }
+.flat-mind-editor.is-select { display: flex; flex-direction: column; gap: 2px; }
+.flat-mind-choice { display: flex; gap: var(--size-4-1); align-items: center; }
+.flat-mind-prop-error { color: var(--text-error); font-size: var(--font-ui-smaller); }
+.flat-mind-edit-actions { display: flex; justify-content: flex-end; gap: var(--size-4-1); }
+.flat-mind-prop.is-draggable .flat-mind-prop-label { display: flex; gap: 2px; align-items: flex-start; }
+.flat-mind-drag-handle { cursor: grab; color: var(--text-faint); opacity: 0; display: inline-flex; }
+.flat-mind-drag-handle svg { width: 14px; height: 14px; }
+.flat-mind-prop.is-draggable:hover .flat-mind-drag-handle { opacity: 1; }
+.flat-mind-prop.is-dragging { opacity: 0.5; }
+.flat-mind-prop.is-drop-target { box-shadow: 0 -2px 0 var(--interactive-accent); }

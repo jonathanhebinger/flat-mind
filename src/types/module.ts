@@ -210,6 +210,27 @@ export class TypesModule extends FeatureModule {
     new Notice(`Champ « ${draft.name} » enregistré (clé ${draft.key}${back ? `, inverse ${draft.inverse} créé` : ""}).`);
   }
 
+  /**
+   * Déplace l'entrée `key` de `Fields` à la place de `targetKey` (glisser-déposer du panneau) :
+   * vers le bas elle passe après la cible, vers le haut avant. Le contenu des entrées et les
+   * valeurs des fiches ne changent pas.
+   */
+  async moveField(typeFile: TFile, key: string, targetKey: string): Promise<boolean> {
+    let moved = false;
+    await this.app.fileManager.processFrontMatter(typeFile, (fm: Record<string, unknown>) => {
+      const list = toList(fm.Fields) as Record<string, unknown>[];
+      const from = list.findIndex((x) => x && x.Key === key);
+      const to = list.findIndex((x) => x && x.Key === targetKey);
+      if (from < 0 || to < 0 || from === to) return;
+      const [entry] = list.splice(from, 1);
+      list.splice(to, 0, entry);
+      fm.Fields = list;
+      moved = true;
+    });
+    if (moved) this.registry.invalidate();
+    return moved;
+  }
+
   /** Crée une note de type autonome (ou qui étend `extendsFile`), sans note système. */
   async createType(name: string, extendsFile: TFile | null): Promise<TFile | null> {
     const id = this.notes.nextId();
