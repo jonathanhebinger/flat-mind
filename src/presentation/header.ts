@@ -1,7 +1,8 @@
 import { App, TFile } from "obsidian";
 import type { NoteService } from "../core/notes";
 import { toList } from "../core/links";
-import { MODIFIED_KEY } from "../timestamps/history";
+import { dayOf } from "../core/dates";
+import { CREATED_KEY, MODIFIED_KEY } from "../timestamps/history";
 import { HEADER_BASE_KEYS, ResolvedType, isListField } from "../types/model";
 import { renderValue } from "./controls";
 
@@ -44,9 +45,11 @@ export function renderHeader(
     const label = row.createDiv({ cls: "flat-mind-header-label", text: entry.label });
     label.addEventListener("click", onLabelClick);
     const value = row.createDiv({ cls: "flat-mind-header-value" });
-    if (entry.key === MODIFIED_KEY) {
-      const history = toList(fm[MODIFIED_KEY]);
-      renderValue(app, notes, value, history.length ? history[history.length - 1] : null, file.path);
+    if (entry.key === MODIFIED_KEY || entry.key === CREATED_KEY) {
+      // Dates seules : dernière modification, ou création.
+      const history = toList(fm[entry.key]);
+      const last = history.length ? history[history.length - 1] : null;
+      renderValue(app, notes, value, last === null ? null : dayOf(last) ?? last, file.path);
       continue;
     }
     renderValue(app, notes, value, fm[entry.key] ?? null, file.path, format);

@@ -48,17 +48,37 @@ export function formatTimestamp(at: Date = new Date()): string {
   return `${pad(at.getFullYear(), 4)}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 
-/** Instant ISO 8601 en UTC à la seconde, par exemple `2026-12-05T08:30:00Z` : `Créé le` et `Modifié le`. */
-export function formatInstant(at: Date = new Date()): string {
-  return at.toISOString().replace(/\.\d{3}Z$/, "Z");
+/** Jour civil local `AAAA-MM-JJ` : valeur de `Créé le` et de chaque entrée de `Modifié le`. */
+export function formatDay(at: Date = new Date()): string {
+  return formatDate(today(at));
 }
 
-/** Instant lu dans le frontmatter : texte tel quel, ou objet Date ramené au format de formatInstant. */
-export function normalizeInstant(value: unknown): string | null {
-  if (value instanceof Date && !isNaN(value.getTime())) return formatInstant(value);
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const LOCAL_DATETIME = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
+const ZONED = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+/**
+ * Jour civil local d'une valeur de `Créé le` ou de `Modifié le` : une date telle quelle, une
+ * date-heure locale réduite à son jour, un instant (UTC ou décalé) ramené au jour du fuseau
+ * local. Null si la valeur n'est pas une date.
+ */
+export function dayOf(value: unknown): string | null {
+  if (value instanceof Date) {
+    if (isNaN(value.getTime())) return null;
+    // Un analyseur YAML 1.1 livre un jour civil comme minuit UTC.
+    const midnight = value.getUTCHours() === 0 && value.getUTCMinutes() === 0 && value.getUTCSeconds() === 0 && value.getUTCMilliseconds() === 0;
+    return midnight ? value.toISOString().slice(0, 10) : formatDay(value);
+  }
   if (typeof value !== "string") return null;
   const v = value.trim();
-  return v || null;
+  if (DAY_ONLY.test(v)) return v;
+  const local = LOCAL_DATETIME.exec(v);
+  if (local) return local[1];
+  if (ZONED.test(v)) {
+    const at = new Date(v);
+    return isNaN(at.getTime()) ? null : formatDay(at);
+  }
+  return null;
 }
 
 /** Normalise une valeur date/heure lue dans le frontmatter (Date ou texte) vers `YYYY-MM-DDTHH:mm`. */

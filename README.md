@@ -29,7 +29,7 @@ Une fiche est une note Markdown du dossier Flat Mind. Son frontmatter porte :
 | `Type` | Lien vers la note de type, par exemple `"[[Citation · 52\|Citation]]"`. Absent : note sans type, que l'explorateur affiche comme les autres. |
 | `Parents` | Liste de liens vers les notes parents. C'est la seule source de la hiérarchie. Absente ou vide : note sans parent. |
 | `ShowAtRoot`, `HiddenInTree` | Booléens facultatifs de l'explorateur. |
-| `Créé le`, `Modifié le` | Instant de création et liste chronologique de **toutes** les modifications, en ISO 8601 UTC (`2026-12-05T08:30:00Z`). Le module Horodatage les écrit. Chaque modification observée, des propriétés ou du corps, ajoute une entrée. L'écriture de l'historique n'en ajoute pas. |
+| `Créé le`, `Modifié le` | Date civile locale de création (`2026-12-05`) et liste chronologique de **toutes** les modifications, une date par entrée. Le module Horodatage les écrit. Chaque modification observée, des propriétés ou du corps, ajoute une entrée, même si plusieurs tombent le même jour. L'écriture de l'historique n'en ajoute pas. |
 | Clés des champs | Une clé par champ du type, avec sa valeur. |
 
 Règles communes :
@@ -139,9 +139,9 @@ citation_sources:
   - "[[Ce cours sur la Chine devrait être obligatoire (99% ne l’ont jamais eu) · 4Z|Ce cours sur la Chine devrait être obligatoire (99% ne l’ont jamais eu)]]"
 citation_date: null
 citation_contexte: null
-Créé le: 2026-12-06T08:30:00Z
+Créé le: 2026-12-06
 Modifié le:
-  - 2026-12-06T08:42:10Z
+  - 2026-12-06
 ---
 > Peu importe qu'un chat soit jaune ou noir, du moment qu'il attrape les souris
 
@@ -188,9 +188,9 @@ Le plugin ne migre et ne déplace aucun fichier existant. Pour reprendre un coff
 | `select` | Valeur parmi les options du type, ou liste YAML en mode multiple | Menu de sélection. En mode multiple, ajout et retrait des choix directement dans la ligne. |
 | `relation` | Liste YAML de wikiliens cités vers des notes | Recherche parmi les notes du type cible et ajout ou retrait des liens dans la ligne. |
 
-`date`, `datetime` et `time` sont trois types de données. Leurs contrôles de calendrier et d'heure sont réutilisables. Les formats de `date` et de `datetime` manuel suivent les [propriétés Obsidian](https://obsidian.md/help/properties). `Créé le` et les entrées de `Modifié le` enregistrent des instants ISO 8601 en UTC, par exemple `2026-12-05T08:30:00Z`, et sont en lecture seule dans la fiche.
+`date`, `datetime` et `time` sont trois types de données. Leurs contrôles de calendrier et d'heure sont réutilisables. Les formats de `date` et de `datetime` manuel suivent les [propriétés Obsidian](https://obsidian.md/help/properties). `Créé le` et les entrées de `Modifié le` enregistrent la date civile locale seule, par exemple `2026-12-05`. Une modification à 23:59 et la suivante à 00:01 portent deux dates différentes. Ces deux propriétés sont en lecture seule et n'affichent que des dates, dans le panneau comme dans l'en-tête de la note. Les champs `date`, `datetime` et `time` des types gardent leur propre format.
 
-La cardinalité est une option du champ. Prévoir des listes de texte libre et de `datetime`, ainsi que les sélections et relations multiples, sous forme de listes YAML. `Modifié le` est une liste de `datetime`. Laisser `tags` et `aliases` dans leur format natif Obsidian.
+La cardinalité est une option du champ. Prévoir des listes de texte libre et de `datetime`, ainsi que les sélections et relations multiples, sous forme de listes YAML. `Modifié le` est une liste de dates. Laisser `tags` et `aliases` dans leur format natif Obsidian.
 
 Une relation plusieurs-à-plusieurs peut relier une citation à plusieurs personnes et plusieurs sources. Si l'inverse est activé, chaque ajout ou retrait met aussi à jour le lien inverse dans le frontmatter de chaque note liée. Cela vaut pour un ajout ou un retrait depuis le panneau comme pour une édition des propriétés ou du YAML. Sans inverse, rien n'est écrit sur la cible. Le panneau ne propose que les notes du type cible ou de ses sous-types. Un lien déjà présent n'est pas ajouté une seconde fois. Une cible introuvable ou un échec d'écriture de l'inverse s'affiche dans un message. La commande **Réparer les relations inverses** écrit alors chaque inverse manquant, sans rien supprimer.
 
@@ -231,7 +231,8 @@ Le script ne touche qu'à `Fields`, `Relations`, `FieldOrder` et aux jetons de `
 | `TypeName`, `DefaultParents` | Le nom du type devient le `Name` de sa note. Le préremplissage passe par les parents et les règles de dossier. |
 | Notes système `System · 0`, `Type · 0`, `File · 0` et `Type: "[[Type · 0]]"`, `Extends: "[[File · 0]]"` | Retirées après reprise. Une note de type se reconnaît à `Fields`. |
 | Notes sans suffixe d'identifiant et liens vers un fichier absent, par exemple `[[Philippe Silberzahn · 42]]` | Renommées au format `<titre> · <id>.md`, ou liens corrigés. |
-| `Créé le`, `Modifié le` en heure locale à la minute (`2026-12-06T11:55`), écrits avant TASK-11 | Fait (TASK-11) : convertis en instants UTC (`2026-12-06T10:55:00Z`) par `node scripts/migrate-timestamps.mjs "<coffre>/Flat Mind" [--write]`, en lisant l'heure dans le fuseau de la machine. Rejouable. Une fiche gérée sans `Créé le` le reçoit à sa prochaine modification, depuis la date de création du fichier ; une valeur seule de `Modifié le` devient une liste. |
+| `Créé le`, `Modifié le` en heure locale à la minute (`2026-12-06T11:55`), écrits avant TASK-11 | Fait (TASK-11), en instants UTC ; remplacé par la reprise TASK-27 ci-dessous, qui ramène aussi ces valeurs à leur jour. Une fiche gérée sans `Créé le` le reçoit à sa prochaine modification, depuis la date de création du fichier ; une valeur seule de `Modifié le` devient une liste. |
+| `Créé le`, `Modifié le` en instants UTC (`2026-12-05T23:30:00Z`, TASK-11) ou en heure locale | Fait (TASK-27) : ramenés au jour civil par `node scripts/migrate-timestamps.mjs "<coffre>/Flat Mind" [--write] [--tz Europe/Paris]`. Un instant UTC prend le jour du fuseau local (`2026-12-06` à Paris pour l'exemple) ; une date-heure locale garde son jour. Ordre et nombre d'entrées inchangés, autres données intactes. Rejouable. |
 | Anciennes notes de jour `☀️ Journal/<année>/<année-mois>/<date>.md`, sans `Période` | Fait (TASK-14) : `node scripts/migrate-journal.mjs "<coffre>/Flat Mind" ["☀️ Journal"] [--write]`. Une note du dossier du journal sans `Période`, dont le `Name` (ou, sans `Name`, le titre du fichier) est une date `AAAA-MM-JJ`, reçoit `Période: Jour`, `Début` et `Fin`. Elle est ramenée à la racine du dossier du journal sous le même nom, donc ses liens restent valides ; son corps et ses autres propriétés sont conservés. Une date revendiquée par deux notes, ou un nom déjà pris à la racine, est signalé et laissé tel quel. Rejouable. Dans le coffre, une seule note était concernée : `2026-03-13 · D`. |
 
 ## Décisions prises

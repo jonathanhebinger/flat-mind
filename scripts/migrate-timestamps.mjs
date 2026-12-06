@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 /**
- * Reprise ponctuelle des horodatages écrits avant TASK-11 (heure locale à la minute,
- * `2026-12-06T11:55`) vers des instants ISO 8601 UTC (`2026-12-06T10:55:00Z`).
+ * Reprise de `Créé le` et de `Modifié le` vers des dates civiles `AAAA-MM-JJ` (TASK-27).
  *
- *   node scripts/migrate-timestamps.mjs <dossier>           à blanc : affiche ce qui changerait
- *   node scripts/migrate-timestamps.mjs <dossier> --write   écrit les notes modifiées
+ *   node scripts/migrate-timestamps.mjs <dossier>                    à blanc : affiche ce qui changerait
+ *   node scripts/migrate-timestamps.mjs <dossier> --write            écrit les notes modifiées
+ *   node scripts/migrate-timestamps.mjs <dossier> --tz Europe/Paris  fuseau des instants UTC
  *
- * Seules les valeurs de `Créé le` et de `Modifié le` au format local `AAAA-MM-JJTHH:mm` sont
- * converties, en les lisant dans le fuseau horaire de la machine qui lance le script (celui
- * du plugin qui les a écrites). Les autres valeurs, le reste du frontmatter et le corps restent
- * intacts. Rejouable : un instant déjà en UTC n'est plus touché.
+ * Un instant UTC (`2026-12-05T23:30:00Z`, écrit par TASK-11) devient le jour civil du fuseau
+ * local, celui de la machine par défaut : `2026-12-06` à Paris. Une date-heure locale
+ * (`2026-12-06T11:55`, écrite avant TASK-11) garde son jour. Chaque entrée reste à sa place :
+ * ordre et nombre inchangés, même quand plusieurs tombent le même jour. Les autres valeurs,
+ * le reste du frontmatter et le corps restent intacts. Rejouable : une date n'est plus touchée.
  */
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve as resolvePath } from "node:path";
@@ -17,19 +18,27 @@ import { fileURLToPath } from "node:url";
 import { isScalar, isSeq, parseDocument } from "yaml";
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
-const LOCAL_MINUTE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+const LOCAL_DATETIME = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
+const ZONED = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i;
 const KEYS = ["Créé le", "Modifié le"];
 
-/** `2026-12-06T11:55` lu en heure locale → `2026-12-06T10:55:00Z` ; null si la valeur n'est pas à reprendre. */
-export function toInstant(value) {
+export const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** Jour civil d'une valeur à reprendre dans `timeZone` ; null si elle est déjà une date ou n'est pas reconnue. */
+export function toDay(value, timeZone = localZone()) {
   if (typeof value !== "string") return null;
-  const m = LOCAL_MINUTE.exec(value.trim());
-  if (!m) return null;
-  return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const v = value.trim();
+  const local = LOCAL_DATETIME.exec(v);
+  if (local) return local[1];
+  if (!ZONED.test(v)) return null;
+  const at = new Date(v);
+  if (isNaN(at.getTime())) return null;
+  // en-CA : AAAA-MM-JJ.
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 }
 
 /** Calcule la reprise (chemin → texte) ; renvoie les notes modifiées et le nombre de valeurs converties. */
-export function migrateTimestamps(files) {
+export function migrateTimestamps(files, timeZone = localZone()) {
   const changed = {};
   let values = 0;
   for (const [path, text] of Object.entries(files)) {
@@ -39,7 +48,7 @@ export function migrateTimestamps(files) {
     let touched = false;
     const convert = (node) => {
       if (!isScalar(node)) return;
-      const next = toInstant(node.value);
+      const next = toDay(node.value, timeZone);
       if (next) {
         node.value = next;
         values++;
@@ -75,15 +84,17 @@ function readFolder(root) {
 
 function main(argv) {
   const write = argv.includes("--write");
-  const folder = argv.find((a) => !a.startsWith("--"));
-  if (!folder || !existsSync(folder)) {
-    console.error("Usage : node scripts/migrate-timestamps.mjs <dossier> [--write]");
+  const tzIndex = argv.indexOf("--tz");
+  const timeZone = tzIndex >= 0 ? argv[tzIndex + 1] : localZone();
+  const folder = argv.find((a, i) => !a.startsWith("--") && (tzIndex < 0 || i !== tzIndex + 1));
+  if (!folder || !existsSync(folder) || !timeZone) {
+    console.error("Usage : node scripts/migrate-timestamps.mjs <dossier> [--write] [--tz <fuseau>]");
     process.exit(2);
   }
   const root = resolvePath(folder);
-  const { files, values } = migrateTimestamps(readFolder(root));
+  const { files, values } = migrateTimestamps(readFolder(root), timeZone);
   const count = Object.keys(files).length;
-  console.log(`${values} horodatage(s) dans ${count} note(s), lus dans le fuseau ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`);
+  console.log(`${values} horodatage(s) dans ${count} note(s) ramenés au jour civil du fuseau ${timeZone}.`);
   if (!write) {
     console.log("Relancer avec --write pour écrire.");
     return;
