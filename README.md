@@ -207,12 +207,24 @@ Titres de référence `2026-12-05` pour un jour, `2026-W49` pour une semaine ISO
 
 La convention ci-dessus vaut pour toute note créée ou modifiée par le plugin. Le coffre existant suit un format plus ancien. Sa reprise est une intervention ponctuelle, sur une copie d'abord, suivie dans **TASK-17**. Aucun code de compatibilité n'est conservé dans le plugin.
 
-| Ancien élément | Traitement à la reprise (TASK-17) |
+Les définitions de champs et de relations sont reprises par un script ponctuel (**TASK-25**), appliqué au coffre le 2026-12-06 :
+
+```bash
+node scripts/migrate-legacy-types.mjs "<coffre>/Flat Mind"           # à blanc : rapport seulement
+node scripts/migrate-legacy-types.mjs "<copie>/Flat Mind" --write    # écrit, sur une copie d'abord
+```
+
+Le script ne touche qu'à `Fields`, `Relations`, `FieldOrder` et aux jetons de `Layout` des notes de type, et aux valeurs de relation écrites en nom simple dans les fiches. Il est rejouable : sur un coffre déjà repris, il ne change rien. Son rapport liste les valeurs de relation encore non résolues et les inverses absents.
+
+| Ancien élément | Traitement à la reprise |
 | --- | --- |
 | `Parent: "[[Home]]"`, `Nom`, `Concepts: []` | Supprimés une fois vérifié que `Parents` et `Name` portent l'information. Le plugin ne les lit pas. |
 | `Children`, `DerivedRelations` | Supprimés. Les enfants se déduisent de `Parents` ; les inverses sont des champs déclarés. |
-| `Relations` avec `Left`, `Right`, `Mode`, `Authority` | Convertis en champs `relation` dans `Fields`, avec `Target` et `Inverse`. Les clés de valeurs existantes, comme `citations_auteurs`, sont conservées pour ne pas réécrire les fiches. |
-| `id` des champs, `FieldOrder`, `Layout` (`Version`, `Header`, `Footer`, blocs) | Remplacés par l'ordre de `Fields` et par `Header`. |
+| `Options` des champs (`Values`, `Multiple`…) | Fait (TASK-25) : les réglages passent au premier niveau du champ, par exemple `Values`. |
+| `Relations` avec `Left`, `Right`, `Mode`, `Authority` | Fait (TASK-25) : chaque extrémité devient un champ `relation` du type qui la porte, avec la même clé de valeur, `Target`, `Multiple` pour la cardinalité `many` et `Inverse` quand l'autre extrémité a une clé. Une relation `symmetric` est son propre inverse. Les valeurs des fiches gardent leur clé. |
+| Valeurs de relation en nom simple, par exemple `- Mao` | Fait (TASK-25) : converties en lien `"[[Mao · 56\|Mao]]"` quand une seule note du type cible porte ce nom. Reste `Dr K` sur `HealthyGamerGG · 3W`, qu'aucune note ne porte. |
+| `id` des champs, `FieldOrder` | Fait (TASK-25) : remplacés par l'ordre de `Fields`. |
+| `Layout` (`Version`, `Header`, `Footer`, blocs) | Conservé ; ses jetons désignent désormais les clés des champs (`statut`, `idees_idees`). Sa reprise en disposition relève de **TASK-10**. |
 | `TypeName`, `DefaultParents` | Le nom du type devient le `Name` de sa note. Le préremplissage passe par les parents et les règles de dossier. |
 | Notes système `System · 0`, `Type · 0`, `File · 0` et `Type: "[[Type · 0]]"`, `Extends: "[[File · 0]]"` | Retirées après reprise. Une note de type se reconnaît à `Fields`. |
 | Notes sans suffixe d'identifiant et liens vers un fichier absent, par exemple `[[Philippe Silberzahn · 42]]` | Renommées au format `<titre> · <id>.md`, ou liens corrigés. |
