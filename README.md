@@ -229,7 +229,7 @@ Le script ne touche qu'à `Fields`, `Relations`, `FieldOrder` et aux jetons de `
 | Notes système `System · 0`, `Type · 0`, `File · 0` et `Type: "[[Type · 0]]"`, `Extends: "[[File · 0]]"` | Retirées après reprise. Une note de type se reconnaît à `Fields`. |
 | Notes sans suffixe d'identifiant et liens vers un fichier absent, par exemple `[[Philippe Silberzahn · 42]]` | Renommées au format `<titre> · <id>.md`, ou liens corrigés. |
 | `Créé le`, `Modifié le` en heure locale à la minute (`2026-12-06T11:55`), écrits avant TASK-11 | Fait (TASK-11) : convertis en instants UTC (`2026-12-06T10:55:00Z`) par `node scripts/migrate-timestamps.mjs "<coffre>/Flat Mind" [--write]`, en lisant l'heure dans le fuseau de la machine. Rejouable. Une fiche gérée sans `Créé le` le reçoit à sa prochaine modification, depuis la date de création du fichier ; une valeur seule de `Modifié le` devient une liste. |
-| Anciens chemins du journal | Reprise manuelle suivie dans **TASK-14**. |
+| Anciennes notes de jour `☀️ Journal/<année>/<année-mois>/<date>.md`, sans `Période` | Fait (TASK-14) : `node scripts/migrate-journal.mjs "<coffre>/Flat Mind" ["☀️ Journal"] [--write]`. Une note du dossier du journal sans `Période`, dont le `Name` (ou, sans `Name`, le titre du fichier) est une date `AAAA-MM-JJ`, reçoit `Période: Jour`, `Début` et `Fin`. Elle est ramenée à la racine du dossier du journal sous le même nom, donc ses liens restent valides ; son corps et ses autres propriétés sont conservés. Une date revendiquée par deux notes, ou un nom déjà pris à la racine, est signalé et laissé tel quel. Rejouable. Dans le coffre, une seule note était concernée : `2026-03-13 · D`. |
 
 ## Décisions prises
 
