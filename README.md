@@ -232,7 +232,7 @@ Le script ne touche qu'à `Fields`, `Relations`, `FieldOrder` et aux jetons de `
 
 ## Décisions prises
 
-- **Préremplissage du type à la création.** Le premier parent, dans l'ordre de `Parents`, qui propose un type l'emporte. À défaut, la règle de dossier la plus précise s'applique.
+- **Préremplissage du type à la création.** Le premier parent, dans l'ordre de `Parents`, qui est lui-même une note de type l'emporte : créer un enfant de `Idées` propose Idée. Un parent ordinaire ne propose rien. À défaut, la règle de dossier la plus précise s'applique ; elle couvre les sous-dossiers. Le dossier est celui d'où part la création : menu *Nouvelle fiche Flat Mind ici…* d'un dossier dans l'explorateur de fichiers, menu *Nouvelle fiche dans ce dossier…* d'un dossier dans l'explorateur Flat Mind, sinon le dossier des nouvelles fiches des réglages. La fenêtre de création affiche la raison de la proposition, et le type reste modifiable avant de créer. Une fois écrit, `Type` ne dépend plus ni du dossier ni des parents.
 - **Notes de semaine, de mois et d'année.** Elles affichent les liens vers les notes de la période. Ces liens sont calculés à l'affichage et ne sont jamais écrits dans le fichier.
 - **Anciens chemins du journal et horodatages.** Reprise manuelle, sans code de compatibilité dans le plugin (TASK-14 et TASK-17).
 - **Alias.** Un renommage remplace l'ancien titre par le nouveau, à la même place dans `aliases`. L'ancien titre n'est pas conservé ; les alias ajoutés à la main restent.

@@ -175,6 +175,19 @@ export class ExplorerView extends ItemView {
       this.focusKey = key;
       this.toggle(key);
     });
+    self.addEventListener("contextmenu", (evt) => {
+      const types = this.module.plugin.module("types");
+      if (!types) return;
+      evt.preventDefault();
+      const menu = new Menu();
+      menu.addItem((i) =>
+        i
+          .setTitle("Nouvelle fiche dans ce dossier…")
+          .setIcon("file-plus-2")
+          .onClick(() => types.openCreateModal({ folder: group.path })),
+      );
+      menu.showAtMouseEvent(evt);
+    });
     if (open) {
       const childrenEl = item.createDiv({ cls: "tree-item-children nav-folder-children", attr: { role: "group" } });
       this.renderGroupContent(group, childrenEl);

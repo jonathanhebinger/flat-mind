@@ -1,4 +1,4 @@
-import { Notice, TAbstractFile, TFile, normalizePath } from "obsidian";
+import { Menu, Notice, TAbstractFile, TFile, TFolder, normalizePath } from "obsidian";
 import { composeBasename, toList } from "../core/links";
 import { formatTimestamp } from "../core/dates";
 import { FeatureModule } from "../core/module";
@@ -48,6 +48,18 @@ export class TypesModule extends FeatureModule {
     );
     this.registerEvent(this.app.vault.on("create", () => this.registry.invalidate()));
 
+    // Dossier de l'explorateur de fichiers d'Obsidian : la fiche est créée dans ce dossier.
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menu: Menu, file: TAbstractFile) => {
+        if (!(file instanceof TFolder) || !this.notes.folderInScope(file.path)) return;
+        menu.addItem((i) =>
+          i
+            .setTitle("Nouvelle fiche Flat Mind ici…")
+            .setIcon("file-plus-2")
+            .onClick(() => this.openCreateModal({ folder: this.notes.relativePath(file.path) })),
+        );
+      }),
+    );
     this.addCommand({ id: "note-create", name: "Nouvelle fiche…", callback: () => this.openCreateModal({}) });
     this.addCommand({
       id: "note-create-child",
@@ -96,8 +108,9 @@ export class TypesModule extends FeatureModule {
     return this.registry.current.defs.get(file.path)?.name ?? this.notes.displayName(file);
   }
 
-  openCreateModal(init: { parents?: TFile[]; name?: string }): void {
-    new CreateNoteModal(this.app, this, init, this.plugin.settings.types.newNoteFolder).open();
+  /** Fenêtre de création ; `folder` est relatif au dossier Flat Mind (réglage « nouvelles fiches » par défaut). */
+  openCreateModal(init: { parents?: TFile[]; name?: string; folder?: string }): void {
+    new CreateNoteModal(this.app, this, init, init.folder ?? this.plugin.settings.types.newNoteFolder).open();
   }
 
   showReport(): void {

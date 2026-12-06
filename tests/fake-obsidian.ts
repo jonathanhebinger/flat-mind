@@ -149,7 +149,8 @@ export class Vault extends Events {
   getAbstractFileByPath(path: string): TAbstractFile | null {
     const e = this.files.get(path);
     if (e) return e.file;
-    if (this.folders.has(path)) {
+    const implied = [...this.files.keys()].some((p) => p.startsWith(path + "/"));
+    if (this.folders.has(path) || implied) {
       const f = new TFolder();
       f.path = path;
       return f;

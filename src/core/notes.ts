@@ -39,9 +39,16 @@ export class NoteService {
     return rel ? `${root}/${rel}` : root;
   }
 
-  /** Chemin relatif au dossier racine ; `path` doit être dans le périmètre. */
+  /** Vrai pour le dossier racine lui-même et ses sous-dossiers. */
+  folderInScope(path: string): boolean {
+    const root = this.root();
+    return !root || path === root || path.startsWith(root + "/");
+  }
+
+  /** Chemin relatif au dossier racine ; `path` doit être dans le périmètre (le dossier racine donne ""). */
   relativePath(path: string): string {
     const root = this.root();
+    if (path === "/" || (root && path === root)) return "";
     return root && path.startsWith(root + "/") ? path.slice(root.length + 1) : path;
   }
 
