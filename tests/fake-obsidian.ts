@@ -206,6 +206,8 @@ export class Vault extends Events {
 interface CacheEntry {
   frontmatter?: Record<string, unknown>;
   links: string[];
+  /** Liens du corps (hors frontmatter), comme `links` / `embeds` d'Obsidian. */
+  body: { link: string; embed: boolean }[];
 }
 
 export class MetadataCache extends Events {
@@ -225,7 +227,9 @@ export class MetadataCache extends Events {
       }
     }
     const links = [...content.matchAll(/\[\[([^\]|#]+)/g)].map((x) => x[1].trim());
-    const entry = { frontmatter, links };
+    const bodyText = m ? content.slice(m[0].length) : content;
+    const body = [...bodyText.matchAll(/(!?)\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g)].map((x) => ({ link: x[2].trim(), embed: x[1] === "!" }));
+    const entry = { frontmatter, links, body };
     this.cache.set(f.path, entry);
     return entry;
   }
@@ -256,9 +260,12 @@ export class MetadataCache extends Events {
     }
     this.resolvedLinks = result;
   }
-  getFileCache(f: TFile): { frontmatter?: Record<string, unknown> } | null {
+  getFileCache(f: TFile): { frontmatter?: Record<string, unknown>; links?: { link: string }[]; embeds?: { link: string }[] } | null {
     const e = this.cache.get(f.path);
-    return e ? { frontmatter: e.frontmatter } : null;
+    if (!e) return null;
+    const links = e.body.filter((b) => !b.embed).map((b) => ({ link: b.link }));
+    const embeds = e.body.filter((b) => b.embed).map((b) => ({ link: b.link }));
+    return { frontmatter: e.frontmatter, ...(links.length ? { links } : {}), ...(embeds.length ? { embeds } : {}) };
   }
   getFirstLinkpathDest(linkpath: string, _source: string): TFile | null {
     const files = this.app.vault.getMarkdownFiles();

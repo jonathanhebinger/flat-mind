@@ -92,6 +92,16 @@ export class NoteService {
     return dest && dest.extension === "md" && this.inScope(dest.path) ? dest : null;
   }
 
+  /**
+   * Note désignée par un réglage : chemin relatif au dossier Flat Mind (avec ou sans `.md`), sinon
+   * lien ou nom de note.
+   */
+  resolveSetting(value: string): TFile | null {
+    if (!value.trim()) return null;
+    const scoped = this.scopedPath(value);
+    return this.fileByPath(scoped) ?? this.fileByPath(`${scoped}.md`) ?? this.resolve(value, "");
+  }
+
   /** Résout une liste de valeurs ; renvoie les fichiers distincts et les valeurs non résolues. */
   resolveList(value: unknown, sourcePath: string): { files: TFile[]; missing: string[] } {
     const files: TFile[] = [];

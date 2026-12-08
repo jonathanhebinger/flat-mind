@@ -1,7 +1,7 @@
 import { Component, Notice, TAbstractFile, TFile, TFolder } from "obsidian";
 import { toList } from "./links";
 import { rawParents } from "../explorer/hierarchy";
-import { confirm } from "../ui/suggest";
+import { confirmDeletion, deletionImpact } from "./deletion";
 import type FlatMindPlugin from "../main";
 
 /** Lien d'une fiche vers une note, dans `Parents` ou dans un champ relation. */
@@ -116,21 +116,10 @@ export class ReferenceService extends Component {
     return [...this.bySource.values()].flat().filter((r) => inside(r.target) && !inside(r.source));
   }
 
-  /** Confirmation détaillée, puis mise à la corbeille ; le nettoyage suit l'événement de suppression. */
+  /** Confirmation détaillée (arborescence, liens retirés, références signalées), puis mise à la corbeille ; le nettoyage suit l'événement de suppression. */
   async deleteWithConfirmation(file: TFile): Promise<boolean> {
     const name = this.notes.displayName(file);
-    const refs = this.referencesTo(file.path);
-    const lines = [`Supprimer « ${name} » ? La note va dans la corbeille.`];
-    if (refs.length === 0) lines.push("Aucune fiche ne la cite dans Parents ou dans une relation.");
-    else {
-      lines.push(`Le lien vers « ${name} » sera retiré de :`);
-      for (const [source, labels] of this.group(refs)) {
-        const f = this.notes.fileByPath(source);
-        lines.push(`• ${f ? this.notes.displayName(f) : source} : ${[...new Set(labels)].join(", ")}`);
-      }
-      lines.push("Les autres valeurs, propriétés et le corps des notes ne changent pas.");
-    }
-    const ok = await confirm(this.app, "Supprimer la note", lines.join("\n"), "Supprimer");
+    const ok = await confirmDeletion(this.app, deletionImpact(this.plugin, this.referencesTo(file.path), file));
     if (!ok) return false;
     try {
       await this.app.fileManager.trashFile(file);
@@ -140,12 +129,6 @@ export class ReferenceService extends Component {
       new Notice(`Suppression de « ${name} » impossible : aucun lien n'a été retiré.`);
       return false;
     }
-  }
-
-  private group(refs: Reference[]): Map<string, string[]> {
-    const map = new Map<string, string[]>();
-    for (const r of refs) map.set(r.source, [...(map.get(r.source) ?? []), r.label]);
-    return map;
   }
 
   private async onDeleted(file: TAbstractFile): Promise<CleanupReport> {

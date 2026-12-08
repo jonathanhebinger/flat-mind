@@ -138,11 +138,7 @@ export class JournalModule extends FeatureModule {
     let body = "";
     const templatePath = this.plugin.settings.journal.templates[period.kind];
     if (templatePath) {
-      const scoped = this.notes.scopedPath(templatePath);
-      const template =
-        this.notes.fileByPath(scoped) ??
-        this.notes.fileByPath(`${scoped}.md`) ??
-        this.notes.resolve(templatePath, "");
+      const template = this.notes.resolveSetting(templatePath);
       if (template) {
         const parsed = splitTemplate(await this.app.vault.read(template));
         for (const [k, v] of Object.entries(parsed.frontmatter)) if (!(k in fm)) fm[k] = v;

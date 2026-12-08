@@ -171,3 +171,12 @@
 
 /* Sélecteur de relation : création d'une fiche (TASK-28) */
 .suggestion-item.flat-mind-suggest-create { border-top: 1px solid var(--background-modifier-border); color: var(--text-accent); }
+
+/* Confirmation de suppression (TASK-30) */
+.flat-mind-delete-section { margin-block: var(--size-4-3); }
+.flat-mind-delete-section h4 { margin: 0 0 var(--size-4-1); font-size: var(--font-ui-medium); }
+.flat-mind-delete-section ul { margin: 0; padding-inline-start: 20px; }
+.flat-mind-delete-section li { color: var(--text-muted); }
+.flat-mind-delete-section.is-cleaned li { color: var(--text-normal); }
+.flat-mind-delete-intro { margin: 0 0 var(--size-4-1); font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.flat-mind-delete-section.is-reported, .flat-mind-delete-section.is-body { border-inline-start: 2px solid var(--background-modifier-border); padding-inline-start: var(--size-4-2); }
