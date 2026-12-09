@@ -23,6 +23,16 @@ export class IdentityModule extends FeatureModule {
       }),
     );
     this.registerEvent(this.app.vault.on("delete", (file) => this.names.delete(file.path)));
+    this.addCommand({
+      id: "identity-rename-from-name",
+      name: "Renommer le fichier d'après Name",
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file || file.extension !== "md" || !this.notes.inScope(file.path)) return false;
+        if (!checking) void this.renameFromName(file);
+        return true;
+      },
+    });
   }
 
   private nameOf(file: TFile): string | undefined {
@@ -43,8 +53,36 @@ export class IdentityModule extends FeatureModule {
     void this.applyName(file, previous ?? splitBasename(file.basename).title, current);
   }
 
-  /** Applique un nouveau `Name` : renommage du fichier, alias, texte des liens de frontmatter. */
-  async applyName(file: TFile, oldTitle: string, newName: string): Promise<void> {
+  /**
+   * Applique un nouveau `Name`, puis la dernière valeur saisie pendant l'opération : des éditions
+   * successives aboutissent toujours à la dernière valeur valide, pour le fichier comme pour
+   * l'alias de titre. Les éditions déjà traitées ne relancent rien.
+   */
+  async applyName(file: TFile, oldTitle: string, newName: string, depth = 0): Promise<void> {
+    const applied = await this.applyOnce(file, oldTitle, newName);
+    if (applied === null || depth >= 5) return;
+    const latest = this.nameOf(file);
+    if (latest === undefined || latest.trim() === applied) return;
+    this.names.set(file.path, latest);
+    await this.applyName(file, applied, latest, depth + 1);
+  }
+
+  /** Renomme d'après `Name` la note active (reprise après un échec). */
+  async renameFromName(file: TFile): Promise<void> {
+    const name = this.nameOf(file);
+    if (name === undefined) {
+      new Notice("Cette note n'a pas de Name.");
+      return;
+    }
+    this.names.set(file.path, name);
+    await this.applyName(file, splitBasename(file.basename).title, name);
+  }
+
+  /**
+   * Une passe de renommage. Renvoie le titre désormais en vigueur (nouveau titre, ou ancien après un
+   * refus), ou null après un échec d'écriture.
+   */
+  private async applyOnce(file: TFile, oldTitle: string, newName: string): Promise<string | null> {
     // Une note garde son identifiant : `id`, sinon le suffixe déjà présent dans son nom de fichier.
     const existing = this.notes.existingId(file);
     const assignId = this.notes.noteId(file) === null;
@@ -52,8 +90,8 @@ export class IdentityModule extends FeatureModule {
     const plan = planRename(newName, id, file.basename);
     if (plan.kind === "invalid") {
       new Notice(`Renommage impossible : ${plan.reason}`);
-      await this.revert(file, oldTitle);
-      return;
+      await this.revert(file, oldTitle, newName);
+      return oldTitle;
     }
     const title = newName.trim();
     const folder = file.parent && file.parent.path !== "/" ? file.parent.path + "/" : "";
@@ -64,15 +102,17 @@ export class IdentityModule extends FeatureModule {
         .find((f) => f !== file && f.path.toLowerCase() === newPath.toLowerCase());
       if (clash || (this.app.vault.getAbstractFileByPath(newPath) && newPath !== file.path)) {
         new Notice(`Renommage impossible : « ${newPath} » existe déjà.`);
-        await this.revert(file, oldTitle);
-        return;
+        await this.revert(file, oldTitle, newName);
+        return oldTitle;
       }
     }
     const sources = Object.entries(this.app.metadataCache.resolvedLinks)
       .filter(([source, links]) => source !== file.path && links[file.path])
       .map(([source]) => source);
 
-    this.busy.add(file.path);
+    const startPath = file.path;
+    this.busy.add(startPath);
+    this.busy.add(newPath);
     try {
       await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
         if (assignId) fm.id = id;
@@ -81,10 +121,16 @@ export class IdentityModule extends FeatureModule {
       if (plan.kind === "rename") await this.app.fileManager.renameFile(file, newPath);
     } catch (error) {
       console.error(error);
-      new Notice(`Échec du renommage de « ${file.path} ». La note garde son nom de fichier ; corrigez Name pour réessayer.`);
-      return;
+      // L'état réel : le fichier garde son nom ; un prochain changement de la note relance.
+      this.names.set(file.path, oldTitle);
+      new Notice(
+        `Renommage en « ${title} » impossible : le fichier reste « ${file.name} » et Name vaut « ${title} ». ` +
+          `Commande « Renommer le fichier d'après Name » pour réessayer.`,
+        10000,
+      );
+      return null;
     } finally {
-      this.busy.delete(file.path);
+      this.busy.delete(startPath);
       this.busy.delete(newPath);
     }
 
@@ -107,13 +153,15 @@ export class IdentityModule extends FeatureModule {
         console.error(error);
       }
     }
+    return title;
   }
 
-  private async revert(file: TFile, oldTitle: string): Promise<void> {
+  /** Rétablit l'ancien titre, sauf si Name a déjà changé de nouveau (la dernière édition prime). */
+  private async revert(file: TFile, oldTitle: string, refused: unknown): Promise<void> {
     this.names.set(file.path, oldTitle);
     try {
       await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-        fm.Name = oldTitle;
+        if (fm.Name === refused) fm.Name = oldTitle;
       });
     } catch (error) {
       console.error(error);
