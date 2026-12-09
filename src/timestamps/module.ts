@@ -4,6 +4,8 @@ import { FeatureModule } from "../core/module";
 import { CREATED_KEY, MODIFIED_KEY, appendHistory, contentFingerprint } from "./history";
 
 const WRITE_DELAY = 4000;
+/** Observations pas encore écrites, gardées hors du coffre pour survivre à un arrêt brutal. */
+const STORAGE_KEY = "flat-mind-modified-pending";
 
 /**
  * Historique des modifications dans le frontmatter des fiches gérées (`id`, `Type` ou `Période`).
@@ -14,11 +16,19 @@ const WRITE_DELAY = 4000;
 export class TimestampsModule extends FeatureModule {
   private fingerprints = new Map<string, string>();
   private pending = new Map<string, string[]>();
+  /** Observations en cours d'écriture : gardées dans le stockage local jusqu'à la fin de l'écriture. */
+  private inflight = new Map<string, string[]>();
   private timers = new Map<string, number>();
   private ready = false;
 
   override onload(): void {
+    this.restore();
     void this.snapshotAll();
+    // Départ en arrière-plan, fermeture ou retour : les observations en attente sont écrites tout
+    // de suite plutôt qu'au bout du délai.
+    this.registerDomEvent(document, "visibilitychange", () => void this.flushAll());
+    this.registerDomEvent(window, "pagehide", () => void this.flushAll());
+    this.registerEvent(this.app.workspace.on("quit", () => void this.flushAll()));
     this.registerEvent(this.app.metadataCache.on("changed", (file, data) => this.onChanged(file, data)));
     this.registerEvent(
       this.app.vault.on("rename", (file: TAbstractFile, oldPath: string) => {
@@ -28,6 +38,7 @@ export class TimestampsModule extends FeatureModule {
             map.delete(oldPath);
           }
         }
+        this.store();
         const timer = this.timers.get(oldPath);
         if (timer !== undefined) {
           window.clearTimeout(timer);
@@ -40,6 +51,7 @@ export class TimestampsModule extends FeatureModule {
       this.app.vault.on("delete", (file) => {
         this.fingerprints.delete(file.path);
         this.pending.delete(file.path);
+        this.store();
       }),
     );
     this.addCommand({
@@ -93,7 +105,52 @@ export class TimestampsModule extends FeatureModule {
     const list = this.pending.get(path) ?? [];
     list.push(timestamp);
     this.pending.set(path, list);
+    this.store();
     this.schedule(path);
+  }
+
+  /** Stockage local de l'appareil (par coffre), synchrone : il survit à l'arrêt du processus. */
+  private storage(): { load: () => unknown; save: (data: unknown) => void } {
+    const app = this.app as typeof this.app & { loadLocalStorage?: (k: string) => unknown; saveLocalStorage?: (k: string, d: unknown) => void };
+    if (app.loadLocalStorage && app.saveLocalStorage) {
+      return { load: () => app.loadLocalStorage!(STORAGE_KEY), save: (d) => app.saveLocalStorage!(STORAGE_KEY, d) };
+    }
+    const key = `${STORAGE_KEY}:${this.app.vault.getName()}`;
+    return {
+      load: () => JSON.parse(window.localStorage.getItem(key) ?? "null"),
+      save: (d) => (d === null ? window.localStorage.removeItem(key) : window.localStorage.setItem(key, JSON.stringify(d))),
+    };
+  }
+
+  private store(): void {
+    try {
+      const all = new Map<string, string[]>();
+      for (const map of [this.inflight, this.pending]) {
+        for (const [path, list] of map) all.set(path, [...(all.get(path) ?? []), ...list]);
+      }
+      this.storage().save(all.size ? Object.fromEntries(all) : null);
+    } catch (error) {
+      console.error("Flat Mind: historique en attente non conservé", error);
+    }
+  }
+
+  /** Observations d'une session interrompue avant leur écriture : reprises et écrites. */
+  private restore(): void {
+    let saved: unknown;
+    try {
+      saved = this.storage().load();
+    } catch {
+      return;
+    }
+    if (!saved || typeof saved !== "object") return;
+    for (const [path, list] of Object.entries(saved as Record<string, unknown>)) {
+      if (!Array.isArray(list) || !this.notes.fileByPath(path)) continue;
+      const days = list.filter((d): d is string => typeof d === "string");
+      if (!days.length) continue;
+      this.pending.set(path, [...days, ...(this.pending.get(path) ?? [])]);
+      this.schedule(path);
+    }
+    this.store();
   }
 
   private schedule(path: string): void {
@@ -115,9 +172,18 @@ export class TimestampsModule extends FeatureModule {
   private async flush(path: string): Promise<void> {
     const observed = this.pending.get(path);
     if (!observed?.length) return;
+    const timer = this.timers.get(path);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      this.timers.delete(path);
+    }
     this.pending.delete(path);
     const file = this.notes.fileByPath(path);
-    if (!file) return;
+    if (!file) {
+      this.store();
+      return;
+    }
+    this.inflight.set(path, observed);
     try {
       await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
         // Reprise : une fiche sans « Créé le » reçoit la date de création du fichier.
@@ -126,10 +192,15 @@ export class TimestampsModule extends FeatureModule {
         }
         fm[MODIFIED_KEY] = appendHistory(fm[MODIFIED_KEY], observed);
       });
+      // Écrit : retiré du stockage local (les observations arrivées entre-temps y restent).
+      this.inflight.delete(path);
+      this.store();
     } catch (error) {
       console.error("Flat Mind: historique non écrit", error);
-      // Conserver les horodatages pour une prochaine tentative.
+      // Conserver les horodatages pour une prochaine tentative, sans doublon.
+      this.inflight.delete(path);
       this.pending.set(path, [...observed, ...(this.pending.get(path) ?? [])]);
+      this.store();
     }
   }
 

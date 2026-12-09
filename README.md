@@ -29,7 +29,7 @@ Une fiche est une note Markdown du dossier Flat Mind. Son frontmatter porte :
 | `Type` | Lien vers la note de type, par exemple `"[[Citation · 52\|Citation]]"`. Absent : note sans type, que l'explorateur affiche comme les autres. |
 | `Parents` | Liste de liens vers les notes parents. C'est la seule source de la hiérarchie. Absente ou vide : note sans parent. |
 | `ShowAtRoot`, `HiddenInTree` | Booléens facultatifs de l'explorateur. |
-| `Créé le`, `Modifié le` | Date civile locale de création (`2026-12-05`) et liste chronologique de **toutes** les modifications, une date par entrée. Le module Horodatage les écrit. Chaque modification observée, des propriétés ou du corps, ajoute une entrée, même si plusieurs tombent le même jour. L'écriture de l'historique n'en ajoute pas. |
+| `Créé le`, `Modifié le` | Date civile locale de création (`2026-12-05`) et liste chronologique de **toutes** les modifications, une date par entrée. Le module Horodatage les écrit. Chaque modification observée, des propriétés ou du corps, ajoute une entrée, même si plusieurs tombent le même jour. L'écriture de l'historique n'en ajoute pas. Elle attend quelques secondes après la saisie, ou se fait tout de suite quand Obsidian passe en arrière-plan, revient ou se ferme. Les entrées pas encore écrites sont gardées dans le stockage local de l'appareil : après un arrêt brutal, elles sont écrites au démarrage suivant, une seule fois. |
 | Clés des champs | Une clé par champ du type, avec sa valeur. |
 
 Règles communes :

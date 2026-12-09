@@ -64,7 +64,10 @@ export class Component {
   registerEvent(ref: EventRef): void {
     this.register(() => ref.owner.offref(ref));
   }
-  registerDomEvent(): void {}
+  registerDomEvent(target: any, type: string, cb: (e: any) => any): void {
+    target?.addEventListener?.(type, cb);
+    this.register(() => target?.removeEventListener?.(type, cb));
+  }
   registerInterval(id: number): number {
     return id;
   }
@@ -111,6 +114,9 @@ export function getFrontMatterInfo(content: string) {
 }
 
 export class Vault extends Events {
+  getName(): string {
+    return "Test";
+  }
   files = new Map<string, { file: TFile; content: string }>();
   folders = new Set<string>(["/"]);
   failWrites = new Set<string>();
@@ -340,6 +346,15 @@ export class Workspace extends Events {
 }
 
 export class App {
+  /** Stockage local de l'appareil, partagé entre « redémarrages » dans un même test. */
+  static localStorage = new Map<string, unknown>();
+  loadLocalStorage(key: string): unknown {
+    return App.localStorage.has(key) ? JSON.parse(JSON.stringify(App.localStorage.get(key))) : null;
+  }
+  saveLocalStorage(key: string, data: unknown): void {
+    if (data === null) App.localStorage.delete(key);
+    else App.localStorage.set(key, JSON.parse(JSON.stringify(data)));
+  }
   vault: Vault;
   metadataCache: MetadataCache;
   fileManager: FileManager;
