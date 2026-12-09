@@ -1,11 +1,12 @@
 import { perf } from "../core/perf";
 import { Notice, TFile } from "obsidian";
-import { dayOf } from "../core/dates";
+import { dayOf, formatDate, parseDate } from "../core/dates";
 import { parseLink, toList } from "../core/links";
 import { sortByName } from "../core/notes";
 import { rawParents } from "../explorer/hierarchy";
 import { ParentService, describeAddParent } from "../explorer/parents";
-import { CREATED_KEY, MODIFIED_KEY } from "../timestamps/history";
+import { periodFromFrontmatter, periodOf } from "../journal/period";
+import { CREATED_KEY, MODIFIED_KEY, historyDays } from "../timestamps/history";
 import { CHILDREN_KEY, FieldDef, LayoutFormat } from "../types/model";
 import { readValue } from "../types/values";
 import { familyOf } from "../types/definitions";
@@ -29,6 +30,8 @@ const empty = (v: unknown) => v === null || v === undefined || v === "" || (Arra
  */
 export class PropertyCells {
   private parentService: ParentService;
+  /** Notes de jour du périmètre, par date (calculé à la première date affichée). */
+  private dayIndex: Map<string, TFile> | null = null;
 
   constructor(
     private module: PresentationModule,
@@ -277,26 +280,77 @@ export class PropertyCells {
 
   created(cell: HTMLElement): void {
     const v = this.fm[CREATED_KEY];
-    cell.createSpan({ cls: "flat-mind-readonly", text: empty(v) ? "—" : dayOf(v) ?? String(v) });
+    if (empty(v)) cell.createSpan({ cls: "flat-mind-readonly", text: "—" });
+    else this.dateValue(cell, v);
   }
 
-  /** Dernière modification et nombre d'entrées ; `detailed` déplie l'historique complet. */
+  /**
+   * Dernière modification et nombre de jours ; `detailed` déplie l'historique, une date par jour
+   * (d'anciennes entrées en double s'affichent une fois). Une valeur illisible reste affichée telle quelle.
+   */
   modified(cell: HTMLElement, detailed: boolean): void {
-    const history = toList(this.fm[MODIFIED_KEY]);
-    const day = (v: unknown) => dayOf(v) ?? String(v);
-    if (history.length === 0) {
+    const raw = this.fm[MODIFIED_KEY];
+    const days = historyDays(raw);
+    const unreadable = toList(raw).filter((v) => dayOf(v) === null);
+    if (days.length === 0 && unreadable.length === 0) {
       cell.createSpan({ cls: "flat-mind-readonly", text: "—" });
       return;
     }
-    const last = day(history[history.length - 1]);
+    const last = days.length ? days[days.length - 1] : unreadable[unreadable.length - 1];
     if (!detailed) {
-      cell.createSpan({ cls: "flat-mind-readonly", text: last });
+      this.dateValue(cell, last);
       return;
     }
     const details = cell.createEl("details");
-    details.createEl("summary", { text: `${last} (${history.length})` });
+    const summary = details.createEl("summary");
+    this.dateValue(summary, last);
+    summary.appendText(` (${days.length})`);
     const ul = details.createEl("ul", { cls: "flat-mind-value-list" });
-    for (const h of [...history].reverse()) ul.createEl("li", { text: day(h) });
+    for (const d of [...days].reverse()) this.dateValue(ul.createEl("li"), d);
+    for (const u of unreadable) ul.createEl("li", { cls: "mod-warning", text: `${String(u)} (illisible)` });
+  }
+
+  /** Notes de jour, retrouvées par leur période et leur date (pas par leur titre). */
+  private dayNotes(): Map<string, TFile> {
+    if (!this.dayIndex) {
+      this.dayIndex = new Map();
+      for (const f of this.notes.markdownFiles()) {
+        const p = periodFromFrontmatter(this.notes.frontmatter(f));
+        if (p?.kind !== "day") continue;
+        const key = formatDate(p.start);
+        if (!this.dayIndex.has(key)) this.dayIndex.set(key, f);
+      }
+    }
+    return this.dayIndex;
+  }
+
+  /**
+   * Date de l'historique : lien vers la note du jour si elle existe (Journal actif ou non). Sinon
+   * la date reste lisible ; avec le Journal actif, un bouton explicite ouvre ou crée cette journée.
+   * Rien n'est créé à l'affichage.
+   */
+  private dateValue(parent: HTMLElement, value: unknown): void {
+    const day = dayOf(value);
+    if (!day) {
+      parent.createSpan({ cls: "flat-mind-readonly", text: String(value) });
+      return;
+    }
+    const note = this.dayNotes().get(day);
+    if (note) {
+      const a = activatable(parent.createEl("a", { cls: "internal-link flat-mind-date-link", text: day, attr: { "aria-label": `Ouvrir le journal du ${day}` } }), "link");
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        void this.module.plugin.openFile(note, e.ctrlKey || e.metaKey);
+      });
+      return;
+    }
+    parent.createSpan({ cls: "flat-mind-readonly", text: day });
+    const journal = this.module.plugin.isEnabled("journal") ? this.module.plugin.module("journal") : undefined;
+    const date = parseDate(day);
+    if (journal && date) {
+      iconButton(parent, "calendar-plus", `Ouvrir ou créer le journal du ${day}`, () => journal.open(periodOf("day", date))).addClass("flat-mind-date-create");
+    }
   }
 
   /** Cellule d'une clé de disposition : clé de base, propriété dérivée ou champ du type. */

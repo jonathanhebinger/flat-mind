@@ -51,7 +51,7 @@ export const MODULES: ModuleInfo[] = [
   {
     id: "timestamps",
     name: "Horodatage",
-    description: "Renseigne « Créé le » et ajoute chaque modification observée à « Modifié le ».",
+    description: "Renseigne « Créé le » et ajoute à « Modifié le » chaque jour où une modification est observée, une fois par jour.",
   },
   {
     id: "journal",

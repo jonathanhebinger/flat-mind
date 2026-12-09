@@ -1,3 +1,4 @@
+import { dayOf } from "../core/dates";
 import { toList } from "../core/links";
 
 export const CREATED_KEY = "Créé le";
@@ -56,10 +57,48 @@ export function stableStringify(value: unknown): string {
 }
 
 /**
- * Ajoute les modifications observées à l'historique existant, une entrée chacune, même quand
- * plusieurs ont lieu le même jour. Les valeurs existantes sont conservées telles quelles (une
- * valeur seule devient une liste).
+ * Ajoute les jours observés à l'historique : au plus une date par jour, à sa place chronologique.
+ * Les valeurs existantes sont conservées telles quelles (une valeur seule devient une liste) ; un
+ * jour déjà présent, même sous une ancienne forme date-heure, n'est pas rajouté.
  */
 export function appendHistory(existing: unknown, observed: string[]): unknown[] {
-  return [...toList(existing), ...observed];
+  const result = [...toList(existing)];
+  const days = new Set(result.map((v) => dayOf(v)).filter((d): d is string => d !== null));
+  for (const raw of observed) {
+    const day = dayOf(raw) ?? raw;
+    if (days.has(day)) continue;
+    days.add(day);
+    let at = result.length;
+    while (at > 0) {
+      const before = dayOf(result[at - 1]);
+      if (before === null || before <= day) break;
+      at--;
+    }
+    result.splice(at, 0, day);
+  }
+  return result;
+}
+
+/** Vrai si tous les jours observés figurent déjà dans l'historique : rien à écrire. */
+export function historyHasDays(existing: unknown, observed: string[]): boolean {
+  const days = new Set(toList(existing).map((v) => dayOf(v)));
+  return observed.every((o) => days.has(dayOf(o) ?? o));
+}
+
+/** Jours distincts lisibles de l'historique, dans l'ordre chronologique (affichage). */
+export function historyDays(existing: unknown): string[] {
+  return [...new Set(toList(existing).map((v) => dayOf(v)).filter((d): d is string => d !== null))].sort();
+}
+
+/**
+ * Reprise de l'historique : une date `YYYY-MM-DD` par jour, ordre chronologique. Les valeurs
+ * illisibles sont conservées à la fin, dans leur ordre, et signalées. Réexécutable : un historique
+ * déjà normal est rendu tel quel avec `changed: false`.
+ */
+export function normalizeHistory(existing: unknown): { value: unknown[]; changed: boolean; unreadable: unknown[] } {
+  const list = toList(existing);
+  const unreadable = list.filter((v) => dayOf(v) === null);
+  const value = [...historyDays(existing), ...unreadable];
+  const same = value.length === list.length && value.every((v, i) => v === list[i]);
+  return { value, changed: !same, unreadable };
 }

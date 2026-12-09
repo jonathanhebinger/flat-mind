@@ -1,7 +1,8 @@
-import { TAbstractFile, TFile, parseYaml } from "obsidian";
+import { Notice, TAbstractFile, TFile, parseYaml } from "obsidian";
 import { formatDay } from "../core/dates";
 import { FeatureModule } from "../core/module";
-import { CREATED_KEY, MODIFIED_KEY, appendHistory, contentFingerprint } from "./history";
+import { confirm } from "../ui/suggest";
+import { CREATED_KEY, MODIFIED_KEY, appendHistory, contentFingerprint, historyHasDays, normalizeHistory } from "./history";
 
 const WRITE_DELAY = 4000;
 /** Observations pas encore écrites, gardées hors du coffre pour survivre à un arrêt brutal. */
@@ -10,8 +11,8 @@ const STORAGE_KEY = "flat-mind-modified-pending";
 /**
  * Historique des modifications dans le frontmatter des fiches gérées (`id`, `Type` ou `Période`).
  * Chaque modification de contenu observée (propriétés ou corps) ajoute son jour civil local
- * (`AAAA-MM-JJ`) dans `Modifié le`, une entrée par modification. L'écriture est différée de quelques secondes pour ne pas gêner la saisie ;
- * les horodatages observés entre-temps sont tous conservés.
+ * (`AAAA-MM-JJ`) dans `Modifié le`, au plus une fois par jour. L'écriture est différée de quelques
+ * secondes pour ne pas gêner la saisie ; un jour déjà présent ne provoque aucune écriture.
  */
 export class TimestampsModule extends FeatureModule {
   private fingerprints = new Map<string, string>();
@@ -59,6 +60,49 @@ export class TimestampsModule extends FeatureModule {
       name: "Écrire maintenant l'historique des modifications en attente",
       callback: () => void this.flushAll(),
     });
+    this.addCommand({
+      id: "timestamps-normalize",
+      name: "Normaliser l'historique des modifications (une date par jour)",
+      callback: () => void this.normalizeAll(),
+    });
+  }
+
+  /**
+   * Reprise ciblée et réexécutable : `Modifié le` de chaque fiche suivie devient une date par jour,
+   * dans l'ordre. Seule cette clé est réécrite ; une valeur illisible est conservée et signalée.
+   */
+  async normalizeAll(ask = true): Promise<{ changed: string[]; unreadable: string[] }> {
+    const plan: { file: TFile; value: unknown[] }[] = [];
+    const unreadable: string[] = [];
+    for (const file of this.notes.markdownFiles()) {
+      if (!this.tracked(file)) continue;
+      const raw = this.notes.frontmatter(file)?.[MODIFIED_KEY];
+      if (raw === undefined || raw === null) continue;
+      const n = normalizeHistory(raw);
+      if (n.unreadable.length) unreadable.push(`${file.path} : ${n.unreadable.map(String).join(", ")}`);
+      if (n.changed) plan.push({ file, value: n.value });
+    }
+    const report = unreadable.length ? `\nValeurs illisibles conservées telles quelles :\n${unreadable.join("\n")}` : "";
+    if (plan.length === 0) {
+      new Notice(`Historique déjà à une date par jour.${report}`, unreadable.length ? 10000 : 4000);
+      return { changed: [], unreadable };
+    }
+    if (ask && !(await confirm(this.app, "Normaliser l'historique", `${plan.length} fiche(s) : « ${MODIFIED_KEY} » passera à une date par jour, dans l'ordre. Les autres propriétés et le corps ne changent pas.${report}`, "Normaliser"))) {
+      return { changed: [], unreadable };
+    }
+    const changed: string[] = [];
+    for (const { file, value } of plan) {
+      try {
+        await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+          fm[MODIFIED_KEY] = normalizeHistory(fm[MODIFIED_KEY]).value;
+        });
+        changed.push(file.path);
+      } catch (error) {
+        console.error("Flat Mind: historique non normalisé", file.path, error);
+      }
+    }
+    new Notice(`Historique normalisé dans ${changed.length} fiche(s).${report}`, 8000);
+    return { changed, unreadable };
   }
 
   override onunload(): void {
@@ -180,6 +224,13 @@ export class TimestampsModule extends FeatureModule {
     this.pending.delete(path);
     const file = this.notes.fileByPath(path);
     if (!file) {
+      this.store();
+      return;
+    }
+    // Jours déjà présents (et « Créé le » renseigné) : aucune écriture.
+    const cached = this.notes.frontmatter(file);
+    const created = cached?.[CREATED_KEY];
+    if (cached && created !== undefined && created !== null && created !== "" && historyHasDays(cached[MODIFIED_KEY], observed)) {
       this.store();
       return;
     }

@@ -55,14 +55,14 @@ describe("TASK-27 dates de création et de modification", () => {
     expect(fm(created.path)["Modifié le"]).toEqual(["2026-12-06", "2026-12-08"]);
   });
 
-  it("Modifié le garde une entrée par modification, même le même jour, et change de jour à minuit local", async () => {
+  it("Modifié le garde une date par jour (TASK-50) et ajoute le nouveau jour après minuit local", async () => {
     const { fm, edit } = await start();
     await edit("Ancienne · 5.md", local(2026, 12, 6, 10, 1), (t) => t + "Ajout dans le corps.\n");
     await edit("Ancienne · 5.md", local(2026, 12, 6, 10, 1, 7), (t) => t.replace("Name: Ancienne", "Name: Ancienne\nstatut: relue"));
     // Deux modifications avant l'écriture différée : chacune garde son entrée.
     await edit("Ancienne · 5.md", local(2026, 12, 6, 23, 59, 59), (t) => t.replace("relue", "relue deux fois"), false);
     await edit("Ancienne · 5.md", local(2026, 12, 7, 0, 0, 1), (t) => t + "Après minuit.\n");
-    expect(fm("Ancienne · 5.md")["Modifié le"]).toEqual(["2026-01-01", "2026-12-06", "2026-12-06", "2026-12-06", "2026-12-07"]);
+    expect(fm("Ancienne · 5.md")["Modifié le"]).toEqual(["2026-01-01", "2026-12-06", "2026-12-07"]);
     for (const v of fm("Ancienne · 5.md")["Modifié le"]) expect(v).toMatch(DAY);
   });
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Modal } from "obsidian";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { perf, PerfProbe } from "../src/core/perf";
 import { perfContext } from "../src/core/perf-commands";
 import { ExplorerView } from "../src/explorer/view";
@@ -59,8 +59,7 @@ describe("TASK-47 mesures de réactivité", () => {
     expect(probe.summary()).toEqual([{ label: "Arbre", count: 3, median: 20, max: 30 }]);
     probe.begin("Édition");
     probe.end("Édition");
-    await new Promise((r) => setTimeout(r, 30));
-    expect(probe.summary().map((s) => s.label)).toEqual(["Arbre", "Édition"]);
+    await vi.waitFor(() => expect(probe.summary().map((s) => s.label)).toEqual(["Arbre", "Édition"]), { timeout: 2000 });
     const report = probe.report({ Appareil: "test", Fiches: 3 });
     expect(report).toContain("- Appareil : test");
     expect(report).toContain("| Arbre | 3 | 20.0 | 30.0 |");

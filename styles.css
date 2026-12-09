@@ -228,3 +228,6 @@ body.is-mobile .flat-mind-prop .clickable-icon { padding: var(--size-4-1); }
 
 /* Rapport de mesures (TASK-47) */
 .flat-mind-perf-report { width: 100%; font-family: var(--font-monospace); font-size: var(--font-smaller); }
+
+/* Dates reliées au journal (TASK-50) */
+.flat-mind-date-create { display: inline-flex; vertical-align: middle; --icon-size: var(--icon-xs); }

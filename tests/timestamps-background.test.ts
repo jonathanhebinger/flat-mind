@@ -33,7 +33,7 @@ const hide = (state: "hidden" | "visible" = "hidden") => {
 const snapshot = (app: any): Record<string, string> => Object.fromEntries([...app.vault.files].map(([p, e]: any) => [p, e.content]));
 
 describe("TASK-37 historique et mise en arrière-plan", () => {
-  it("passer en arrière-plan avant le délai écrit tout de suite les modifications observées, une entrée chacune", async () => {
+  it("passer en arrière-plan avant le délai écrit tout de suite les modifications observées, une date par jour", async () => {
     const { history, modify } = await start();
     await modify("Un.\n");
     await modify("Deux.\n");
@@ -41,10 +41,10 @@ describe("TASK-37 historique et mise en arrière-plan", () => {
     expect(history()).toEqual(["2026-12-01"]);
     hide();
     await settle(20);
-    expect(history()).toEqual(["2026-12-01", "2026-12-09", "2026-12-09"]);
+    expect(history()).toEqual(["2026-12-01", "2026-12-09"]);
     hide("visible");
     await settle(20);
-    expect(history()).toEqual(["2026-12-01", "2026-12-09", "2026-12-09"]);
+    expect(history()).toEqual(["2026-12-01", "2026-12-09"]);
   });
 
   it("processus arrêté avant l'écriture : les observations sont reprises au redémarrage, sans doublon", async () => {
