@@ -1,3 +1,4 @@
+import { systemLabel } from "../core/i18n";
 import { activatable } from "../ui/a11y";
 import { ItemView, Menu, Notice, TFile, WorkspaceLeaf, debounce, setIcon } from "obsidian";
 import { toList } from "../core/links";
@@ -190,13 +191,14 @@ export class PropertiesView extends ItemView {
 
   private renderBase(section: HTMLElement, fm: Record<string, unknown>): void {
     const cells = this.cells!;
-    cells.name(this.row(section, "Name", "Titre affiché ; le modifier renomme le fichier."));
-    cells.type(this.row(section, "Type"), true);
-    cells.parents(this.row(section, "Parents"));
-    if (cells.childFiles().length) cells.children(this.row(section, CHILDREN_KEY, "Notes dont Parents cite cette note ; calculé, jamais écrit."));
-    if (fm.id !== undefined) this.row(section, "id").createSpan({ cls: "flat-mind-readonly", text: String(fm.id) });
-    if (fm[CREATED_KEY] !== undefined) this.cells!.created(this.row(section, CREATED_KEY));
-    if (toList(fm[MODIFIED_KEY]).length) this.cells!.modified(this.row(section, MODIFIED_KEY), true);
+    const L = systemLabel;
+    cells.name(this.row(section, L("Name"), "Titre affiché ; le modifier renomme le fichier."));
+    cells.type(this.row(section, L("Type")), true);
+    cells.parents(this.row(section, L("Parents")));
+    if (cells.childFiles().length) cells.children(this.row(section, L(CHILDREN_KEY), "Notes dont Parents cite cette note ; calculé, jamais écrit."));
+    if (fm.id !== undefined) this.row(section, L("id")).createSpan({ cls: "flat-mind-readonly", text: String(fm.id) });
+    if (fm[CREATED_KEY] !== undefined) this.cells!.created(this.row(section, L(CREATED_KEY)));
+    if (toList(fm[MODIFIED_KEY]).length) this.cells!.modified(this.row(section, L(MODIFIED_KEY)), true);
   }
 
   private renderField(section: HTMLElement, field: FieldDef): HTMLElement {
@@ -286,7 +288,7 @@ export class PropertiesView extends ItemView {
     if (!def || !resolved) return;
     const fm = notes.frontmatter(file) ?? {};
 
-    const extCell = this.row(section, "Étend");
+    const extCell = this.row(section, systemLabel("Extends"));
     const ext = notes.resolve(fm.Extends, file.path);
     if (fm.Extends) chip(extCell, ext ? types.typeLabel(ext) : String(fm.Extends), ext ? () => this.module.plugin.openFile(ext) : null, () => this.setProperty("Extends", null), !ext);
     iconButton(extCell, "pencil", "Choisir le type parent", async () => {
@@ -294,7 +296,7 @@ export class PropertiesView extends ItemView {
       if (chosen) await this.setProperty("Extends", notes.linkTo(chosen, file.path));
     });
 
-    const tplCell = this.row(section, "Template");
+    const tplCell = this.row(section, systemLabel("Template"));
     const tpl = notes.resolve(fm.Template, file.path);
     if (fm.Template) chip(tplCell, tpl ? tpl.basename : String(fm.Template), tpl ? () => this.module.plugin.openFile(tpl) : null, () => this.setProperty("Template", null), !tpl);
     iconButton(tplCell, "pencil", "Choisir le template", async () => {
@@ -321,7 +323,7 @@ export class PropertiesView extends ItemView {
         }
       }
     };
-    definitionList("Champs", resolved.fields.filter((f) => f.kind !== "relation"));
+    definitionList(systemLabel("Fields"), resolved.fields.filter((f) => f.kind !== "relation"));
     definitionList("Relations", resolved.fields.filter((f) => f.kind === "relation"));
     const actions = section.createDiv({ cls: "flat-mind-row-actions" });
     actions.createEl("button", { text: "Ajouter un champ" }).addEventListener("click", () => types.openFieldModal(file, null, "text"));
@@ -331,7 +333,8 @@ export class PropertiesView extends ItemView {
 
   /** Propriété hors type : éditée d'après la forme de sa valeur (booléen, nombre, texte, liste). */
   private renderGeneric(section: HTMLElement, key: string, value: unknown): void {
-    const cell = this.row(section, key);
+    // Clé système (aliases, Période, HiddenInTree…) : libellé traduit ; clé personnalisée : telle quelle.
+    const cell = this.row(section, systemLabel(key));
     const commit = (v: unknown) => this.setProperty(key, v);
     const scalars = Array.isArray(value) && value.every((v) => v === null || ["string", "number"].includes(typeof v));
     let field: FieldDef | null = null;

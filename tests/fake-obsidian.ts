@@ -425,6 +425,14 @@ export class Plugin extends Component {
 }
 
 export const apiVersion = "1.7.7";
+/** Langue d'Obsidian simulée (1.8.7+) : français par défaut, comme le coffre de référence. */
+let fakeLanguage = "fr";
+export function getLanguage(): string {
+  return fakeLanguage;
+}
+export function setFakeLanguage(lang: string): void {
+  fakeLanguage = lang;
+}
 export const Platform = { isMobile: false, isDesktopApp: true, isAndroidApp: false, isIosApp: false, isPhone: false, isTablet: false };
 
 export function debounce<T extends unknown[]>(cb: (...args: T) => unknown) {

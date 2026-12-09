@@ -1,5 +1,6 @@
 import { activatable } from "../ui/a11y";
 import type { TFile } from "obsidian";
+import { systemLabel } from "../core/i18n";
 import { CREATED_KEY, MODIFIED_KEY } from "../timestamps/history";
 import { CHILDREN_KEY, FieldDef, LAYOUT_BASE_KEYS, LayoutFormat, ResolvedType, isListField } from "../types/model";
 import { PropertyCells } from "./cells";
@@ -18,14 +19,13 @@ export interface LayoutEntry {
   computed: boolean;
 }
 
-const BASE_LABELS: Record<string, string> = { Name: "Nom" };
 
 /** Tous les éléments que la disposition d'un type peut placer : clés de base, dérivées, puis champs. */
 export function layoutEntries(type: ResolvedType): LayoutEntry[] {
   return [
     ...LAYOUT_BASE_KEYS.map((key) => ({
       key,
-      label: BASE_LABELS[key] ?? key,
+      label: systemLabel(key),
       multi: key === "Parents" || key === CHILDREN_KEY,
       computed: key === CHILDREN_KEY || key === CREATED_KEY || key === MODIFIED_KEY || key === "Type",
     })),

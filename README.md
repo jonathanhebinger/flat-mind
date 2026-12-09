@@ -17,6 +17,8 @@ Cette section fixe la seule convention cible. Le plugin lit et écrit ce format.
 
 Le plugin ne crée aucune note système. Un coffre neuf ne contient que les types et les templates que l'utilisateur crée.
 
+Les clés YAML ci-dessous sont le contrat commun à tous les appareils, quelle que soit leur langue. Le panneau, l'éditeur de disposition, l'en-tête et le pied de note affichent les propriétés système et `Enfants` sous un libellé dans la langue d'Obsidian : en français `Nom`, `Créé le`, `Enfants`, en anglais `Name`, `Created on`, `Children`. Une autre langue, ou une version d'Obsidian sans réglage de langue lisible, donne l'anglais. Le libellé suit la langue au redémarrage d'Obsidian. Changer de langue ne réécrit aucun fichier, et éditer ou enregistrer une disposition sous un libellé traduit écrit toujours la clé canonique. Les champs personnalisés gardent leur nom.
+
 ### Fiche
 
 Une fiche est une note Markdown du dossier Flat Mind. Son frontmatter porte :

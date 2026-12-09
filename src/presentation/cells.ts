@@ -1,3 +1,4 @@
+import { systemLabel } from "../core/i18n";
 import { perf } from "../core/perf";
 import { Notice, TFile } from "obsidian";
 import { dayOf, formatDate, parseDate } from "../core/dates";
@@ -61,7 +62,7 @@ export class PropertyCells {
       return true;
     } catch (error) {
       console.error(error);
-      new Notice(`Enregistrement impossible de « ${key} ».`);
+      new Notice(`Enregistrement impossible de « ${systemLabel(key)} ».`);
       return false;
     }
   }

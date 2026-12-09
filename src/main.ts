@@ -1,5 +1,6 @@
 import { Notice, Plugin, TFile } from "obsidian";
 import { buildLabel } from "./build-info";
+import { resetLanguage } from "./core/i18n";
 import { DecorationService } from "./core/decorations";
 import { registerPerfCommands } from "./core/perf-commands";
 import type { FeatureModule, ModuleId } from "./core/module";
@@ -33,6 +34,7 @@ export default class FlatMindPlugin extends Plugin {
   private active = new Map<ModuleId, FeatureModule>();
 
   override async onload(): Promise<void> {
+    resetLanguage();
     const data = await this.loadData();
     this.settings = mergeSettings(data);
     this.storedCleanups = Array.isArray(data?.pendingCleanups) ? data.pendingCleanups : [];
