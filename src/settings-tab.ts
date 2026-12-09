@@ -1,5 +1,6 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import type FlatMindPlugin from "./main";
+import { buildLabel } from "./build-info";
 import { renderJournalSettings } from "./journal/settings";
 import { renderRootFolderSetting } from "./root-folder";
 import { MODULES } from "./settings";
@@ -95,5 +96,7 @@ export class FlatMindSettingTab extends PluginSettingTab {
     );
 
     renderJournalSettings(containerEl, this.plugin, () => this.display());
+
+    new Setting(containerEl).setName("Build").setDesc(`Flat Mind ${buildLabel()}. À noter dans chaque compte rendu de test.`);
   }
 }

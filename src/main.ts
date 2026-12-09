@@ -1,4 +1,5 @@
 import { Notice, Plugin, TFile } from "obsidian";
+import { buildLabel } from "./build-info";
 import { DecorationService } from "./core/decorations";
 import type { FeatureModule, ModuleId } from "./core/module";
 import { NoteService } from "./core/notes";
@@ -48,11 +49,17 @@ export default class FlatMindPlugin extends Plugin {
       },
     });
     this.addCommand({
+      id: "build-info",
+      name: "Afficher la version du build",
+      callback: () => new Notice(`Flat Mind ${buildLabel()}`, 8000),
+    });
+    this.addCommand({
       id: "references-retry",
       name: "Relancer le nettoyage des liens vers les notes supprimées",
       callback: () => void this.references.retry(),
     });
     this.addSettingTab(new FlatMindSettingTab(this.app, this));
+    console.info(`Flat Mind ${buildLabel()}`);
     this.app.workspace.onLayoutReady(() => {
       for (const info of MODULES) {
         if (this.settings.modules[info.id] && this.dependenciesMet(info.id)) this.startModule(info.id);

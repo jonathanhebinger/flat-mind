@@ -10,7 +10,8 @@
     "build": "tsc --noEmit && node esbuild.config.mjs --production",
     "deploy": "npm run build && node scripts/deploy.mjs",
     "test": "vitest run",
-    "check": "tsc --noEmit && vitest run"
+    "check": "tsc --noEmit && vitest run && node esbuild.config.mjs --production",
+    "package": "node scripts/package.mjs"
   },
   "license": "MIT",
   "devDependencies": {

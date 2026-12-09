@@ -1,0 +1,4 @@
+---
+id: A
+Name: ☀️ Journal
+---

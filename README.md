@@ -309,13 +309,38 @@ npm run build        # vérification TypeScript puis main.js
 npm test             # tests (runtime Obsidian simulé en mémoire)
 npm run dev          # reconstruction continue de main.js
 npm run deploy       # build puis copie de main.js, manifest.json et styles.css dans le coffre de test
+npm run check        # validation standard : types, tests, compilation
+npm run package      # build de test versionné depuis une révision (voir plus bas)
 ```
+
+Les tests n'ont pas besoin du coffre personnel. Les régressions tournent sur des données versionnées : les jeux de notes des tests et le coffre d'exemple `tests/vault-sample` (dossier Flat Mind, types hérités, relations inverses et symétriques, plusieurs parents, journal, templates, note hors périmètre). Les tests marqués « coffre réel » s'ajoutent quand le coffre indiqué par `FLAT_MIND_VAULT` existe ; sinon ils sont ignorés.
 
 `npm run deploy` copie vers le dossier indiqué par la variable `FLAT_MIND_PLUGIN_DIR`, ou à défaut par `pluginDir` dans `deploy.local.json` (non versionné) :
 
 ```json
 { "pluginDir": "C:/chemin/du/coffre/.obsidian/plugins/flat-mind" }
 ```
+
+### Build de test versionné
+
+Chaque essai sur un appareil doit pouvoir dire exactement quel build est installé.
+
+1. `npm ci` : dépendances exactes de `package-lock.json`.
+2. `npm run package -- <révision>` (un commit, une branche ou un tag ; `HEAD` par défaut). Le script extrait la révision dans un worktree temporaire, sans les modifications locales, puis lance la validation standard (types, tests, compilation). Il écrit `release/flat-mind-<version>-<révision>/` avec `main.js`, `manifest.json`, `styles.css` et `BUILD.json` (révision complète, date du commit, empreintes SHA-256).
+3. Relancé sur la même révision avec les mêmes dépendances, le script redonne des fichiers identiques : il suffit de comparer les empreintes de `BUILD.json`. Le build n'inscrit que la date du commit, pas l'heure de construction. `.gitattributes` impose des fins de ligne LF à toute extraction.
+
+Le build porte son identité : version du manifeste, révision et date. On la lit dans **Paramètres → Flat Mind → Build**, avec la commande *Flat Mind : Afficher la version du build* (utile sur téléphone), ou dans la console au chargement (`Flat Mind 0.1.0 · <révision> (<date>)`). La mention « modifié » signale un build fait depuis un arbre de travail avec des changements non validés (`npm run build`) : à éviter pour une recette.
+
+### Installer ou mettre à jour un build de test
+
+Le même ensemble de trois fichiers sert partout : `main.js`, `manifest.json`, `styles.css`. Il va dans `<coffre>/.obsidian/plugins/flat-mind/`. Le dossier `.obsidian` est caché sur la plupart des systèmes.
+
+- **Ordinateur** : `node scripts/deploy.mjs release/flat-mind-<version>-<révision>` copie les trois fichiers vers le dossier défini par `FLAT_MIND_PLUGIN_DIR` ou `deploy.local.json`. On peut aussi les copier à la main.
+- **Android** : copier les trois fichiers dans `<coffre>/.obsidian/plugins/flat-mind/` avec un gestionnaire de fichiers qui affiche les dossiers cachés, par câble USB ou depuis un stockage partagé. Le coffre se trouve souvent dans `Documents/` ou à l'emplacement choisi à sa création.
+- **iOS / iPadOS** : avec l'app Fichiers, ouvrir *Sur mon iPhone → Obsidian → <coffre>* (ou le dossier iCloud du coffre), afficher les dossiers cachés si besoin, et copier les trois fichiers dans `.obsidian/plugins/flat-mind/`, par AirDrop ou depuis iCloud Drive.
+- **Avec Obsidian Sync** : activer *Modules complémentaires installés* et *Paramètres des modules* dans les réglages de synchronisation de chaque appareil. Le build installé sur l'ordinateur arrive alors sur les autres appareils. Attendre la fin de la synchronisation avant l'essai.
+
+Mise à jour : remplacer les trois fichiers, puis désactiver et réactiver Flat Mind dans **Modules complémentaires**, ou redémarrer Obsidian (le forcer à quitter sur mobile). `data.json`, qui contient les réglages, reste en place. Vérifier ensuite dans **Paramètres → Flat Mind → Build** que la révision affichée est celle de `BUILD.json`, et la noter dans le compte rendu d'essai.
 
 ### Vérifier le chargement dans un coffre de test
 

@@ -1,5 +1,6 @@
 // Copie le plugin construit dans le dossier plugin d'un coffre de test.
 // Destination : variable FLAT_MIND_PLUGIN_DIR, sinon "pluginDir" dans deploy.local.json (non versionné).
+// Source : le dossier courant, ou le dossier donné en argument (un build de release/, par exemple).
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -14,7 +15,8 @@ if (!target) {
   process.exit(1);
 }
 mkdirSync(target, { recursive: true });
+const source = process.argv[2] ?? ".";
 for (const file of ["main.js", "manifest.json", "styles.css"]) {
-  copyFileSync(file, join(target, file));
+  copyFileSync(join(source, file), join(target, file));
   console.log(`${file} -> ${join(target, file)}`);
 }

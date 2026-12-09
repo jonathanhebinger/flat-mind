@@ -1,0 +1,5 @@
+# Fins de ligne LF partout, quel que soit core.autocrlf : un même commit donne les mêmes fichiers
+# (styles.css copié tel quel) et les scripts .mjs avec #! restent lisibles par vitest.
+* text=auto eol=lf
+*.png binary
+*.jpg binary

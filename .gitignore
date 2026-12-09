@@ -3,3 +3,4 @@ main.js
 *.map
 deploy.local.json
 coverage/
+release/
