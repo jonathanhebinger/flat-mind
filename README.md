@@ -249,6 +249,15 @@ Le même build fonctionne sur Android et iOS (`isDesktopOnly: false`). Le code n
 
 Installation sur l'appareil : copier `main.js`, `manifest.json` et `styles.css` dans `<coffre>/.obsidian/plugins/flat-mind/`. Avec Obsidian Sync, activer la synchronisation des modules complémentaires installés suffit. Le frontmatter et les réglages (`data.json`) ont le même format partout.
 
+### Au clavier
+
+Toutes les actions des vues Flat Mind se font aussi au clavier. Tab parcourt les contrôles, qui portent un nom lu par les lecteurs d'écran ; le focus reste visible.
+
+- **Boutons** (ajout de cible, retrait ×, barre de l'explorateur, flèches du journal, poignée de champ) : Entrée ou Espace.
+- **Liens** (cible d'une relation, fiche d'un type, périodes du journal) : Entrée.
+- **Valeur d'un champ** : Entrée ouvre l'édition, Entrée l'enregistre, Échap l'annule. Le focus revient ensuite sur la valeur. Après le choix d'une cible, le focus revient sur le bouton d'ajout.
+- **Arbre de l'explorateur** : un seul arrêt de Tab, sur la ligne courante. Les flèches s'y déplacent, Entrée ouvre la note, la touche Menu ou Maj+F10 ouvre le menu de la ligne.
+
 ## Reprise du coffre existant
 
 La convention ci-dessus vaut pour toute note créée ou modifiée par le plugin. Le coffre existant suit un format plus ancien. Sa reprise est une intervention ponctuelle, sur une copie d'abord, suivie dans **TASK-17**. Aucun code de compatibilité n'est conservé dans le plugin.

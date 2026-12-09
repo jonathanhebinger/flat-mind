@@ -211,3 +211,13 @@ body.is-mobile .flat-mind-prop .clickable-icon { padding: var(--size-4-1); }
 /* Template introuvable à la création (TASK-40) */
 .flat-mind-create-warning:empty { display: none; }
 .flat-mind-create-warning { color: var(--text-warning); padding-bottom: var(--size-4-2); }
+
+/* Focus clavier visible sur les contrôles non natifs (TASK-41) */
+.flat-mind-a11y:focus-visible,
+.flat-mind-prop-display:focus-visible,
+.flat-mind-tree .flat-mind-row:focus-visible,
+.flat-mind-tree .flat-mind-folder-row:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+  border-radius: var(--radius-s);
+}

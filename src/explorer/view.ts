@@ -1,6 +1,7 @@
 import { ItemView, Menu, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import type { ExplorerModule } from "./module";
 import { setHiddenInTree } from "./parents";
+import { activatable } from "../ui/a11y";
 
 export const EXPLORER_VIEW = "flat-mind-explorer";
 const DRAG_MIME = "application/x-flat-mind-path";
@@ -79,10 +80,17 @@ export class ExplorerView extends ItemView {
     this.filterEl.addEventListener("keydown", (evt) => {
       if (evt.key === "Escape") this.setFilter("");
     });
-    const clear = search.createDiv({ cls: "search-input-clear-button", attr: { "aria-label": "Effacer le filtre" } });
+    const clear = activatable(search.createDiv({ cls: "search-input-clear-button", attr: { "aria-label": "Effacer le filtre" } }), "button");
     clear.addEventListener("click", () => this.setFilter(""));
-    this.treeEl = root.createDiv({ cls: "flat-mind-tree nav-files-container", attr: { role: "tree" } });
+    this.treeEl = root.createDiv({ cls: "flat-mind-tree nav-files-container", attr: { role: "tree", "aria-label": "Arborescence Flat Mind" } });
     this.treeEl.addEventListener("keydown", (evt) => this.onKeyDown(evt));
+    this.treeEl.addEventListener("focusin", (evt) => {
+      const row = (evt.target as HTMLElement).closest<HTMLElement>(".flat-mind-row, .flat-mind-folder-row");
+      if (row?.dataset.key) {
+        this.focusKey = row.dataset.key;
+        this.syncTabStop();
+      }
+    });
     this.registerEvent(this.app.workspace.on("file-open", () => this.markActive()));
     this.render();
   }
@@ -90,6 +98,7 @@ export class ExplorerView extends ItemView {
   private toolbarButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): HTMLElement {
     const btn = parent.createDiv({ cls: "clickable-icon nav-action-button", attr: { "aria-label": label } });
     setIcon(btn, icon);
+    activatable(btn, "button");
     btn.addEventListener("click", onClick);
     return btn;
   }
@@ -148,6 +157,7 @@ export class ExplorerView extends ItemView {
     if (this.filter) {
       this.renderFiltered();
       this.markActive();
+      this.syncTabStop();
       return;
     }
     const h = this.module.hierarchy;
@@ -164,6 +174,7 @@ export class ExplorerView extends ItemView {
     this.renderGroupContent(this.layout(), this.treeEl);
     this.markActive();
     this.restoreFocus();
+    this.syncTabStop();
     this.treeEl.scrollTop = scroll;
   }
 
@@ -371,11 +382,22 @@ export class ExplorerView extends ItemView {
     return [...this.treeEl.querySelectorAll<HTMLElement>(".flat-mind-row, .flat-mind-folder-row")];
   }
 
+  /**
+   * Un seul arrêt de tabulation dans l'arbre : la ligne courante (sinon la première). Tab y entre,
+   * Maj+Tab en sort ; les flèches déplacent la ligne courante.
+   */
+  private syncTabStop(): void {
+    const rows = this.rowsInOrder();
+    const current = rows.find((r) => r.dataset.key === this.focusKey) ?? rows[0];
+    for (const r of rows) r.tabIndex = r === current ? 0 : -1;
+  }
+
   private focusRow(row: HTMLElement | undefined): void {
     if (!row) return;
     this.treeEl.querySelectorAll(".has-focus").forEach((el) => el.removeClass("has-focus"));
     row.addClass("has-focus");
     this.focusKey = row.dataset.key ?? null;
+    this.syncTabStop();
     row.focus();
   }
 
@@ -410,6 +432,14 @@ export class ExplorerView extends ItemView {
       case "Enter":
         row?.click();
         break;
+      case "ContextMenu":
+      case "F10": {
+        if (evt.key === "F10" && !evt.shiftKey) return;
+        if (!row) return;
+        const r = row.getBoundingClientRect();
+        row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left, clientY: r.bottom }));
+        break;
+      }
       default:
         return;
     }
@@ -460,7 +490,8 @@ export class ExplorerView extends ItemView {
    * de clic droit par appui long). Toujours visible sur mobile, au survol sur ordinateur.
    */
   private menuButton(parent: HTMLElement, label: string, open: (evt: MouseEvent) => void): void {
-    const btn = parent.createDiv({ cls: "clickable-icon flat-mind-row-menu", attr: { "aria-label": label, role: "button" } });
+    // Hors de l'ordre de tabulation : dans l'arbre, la touche Menu (ou Maj+F10) ouvre le même menu.
+    const btn = parent.createDiv({ cls: "clickable-icon flat-mind-row-menu", attr: { "aria-label": label, role: "button", tabindex: "-1" } });
     setIcon(btn, "more-horizontal");
     btn.addEventListener("click", (evt) => {
       evt.stopPropagation();

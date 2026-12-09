@@ -1,3 +1,4 @@
+import { activatable } from "../ui/a11y";
 import { Notice, TFile, normalizePath, setIcon } from "obsidian";
 import { formatDate, formatDay, today } from "../core/dates";
 import { composeBasename } from "../core/links";
@@ -182,7 +183,7 @@ export class JournalModule extends FeatureModule {
   }
 
   private navButton(parent: HTMLElement, icon: string, target: Period): void {
-    const btn = parent.createDiv({ cls: "clickable-icon", attr: { "aria-label": target.title } });
+    const btn = activatable(parent.createDiv({ cls: "clickable-icon", attr: { "aria-label": `${icon === "chevron-left" ? "Précédent" : "Suivant"} : ${target.title}` } }), "button");
     setIcon(btn, icon);
     btn.addEventListener("click", (e) => void this.open(target, e.ctrlKey || e.metaKey));
   }
@@ -190,7 +191,10 @@ export class JournalModule extends FeatureModule {
   private periodLink(parent: HTMLElement, p: Period, index: Map<string, TFile[]>): void {
     const file = this.find(p, index)[0];
     const label = p.kind === "day" ? p.title.slice(5) : p.title;
-    const a = parent.createEl("a", { cls: file ? "internal-link" : "flat-mind-missing", text: label, attr: { "aria-label": file ? p.title : `${p.title} (à créer)` } });
+    const a = activatable(
+      parent.createEl("a", { cls: file ? "internal-link" : "flat-mind-missing", text: label, attr: { "aria-label": file ? p.title : `${p.title} (à créer)` } }),
+      "link",
+    );
     a.addEventListener("click", (e) => {
       e.preventDefault();
       void this.open(p, e.ctrlKey || e.metaKey);

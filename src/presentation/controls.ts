@@ -2,10 +2,12 @@ import { App, TFile, setIcon } from "obsidian";
 import { normalizeTimestamp } from "../core/dates";
 import { parseLink, toList } from "../core/links";
 import type { NoteService } from "../core/notes";
+import { activatable } from "../ui/a11y";
 
 export function iconButton(parent: HTMLElement, icon: string, label: string, onClick: () => unknown): HTMLElement {
   const btn = parent.createDiv({ cls: "clickable-icon flat-mind-icon-button", attr: { "aria-label": label } });
   setIcon(btn, icon);
+  activatable(btn, "button");
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
     void onClick();
@@ -19,10 +21,11 @@ export function chip(parent: HTMLElement, text: string, onOpen: (() => unknown) 
   const label = el.createSpan({ cls: "flat-mind-chip-label", text });
   if (onOpen) {
     label.addClass("is-link");
+    activatable(label, "link", `Ouvrir ${text}`);
     label.addEventListener("click", () => void onOpen());
   }
   if (onRemove) {
-    const x = el.createSpan({ cls: "flat-mind-chip-remove", text: "×", attr: { "aria-label": "Retirer" } });
+    const x = activatable(el.createSpan({ cls: "flat-mind-chip-remove", text: "×", attr: { "aria-label": `Retirer ${text}` } }), "button");
     x.addEventListener("click", (e) => {
       e.stopPropagation();
       void onRemove();

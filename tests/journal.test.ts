@@ -126,7 +126,7 @@ describe("TASK-13 semaine, mois et année", () => {
     const before = await app.vault.read(month);
     const el = document.createElement("div");
     (journal as any).renderBar(month, el);
-    const links = [...el.querySelectorAll("a")].map((a) => [a.textContent, a.className]);
+    const links = [...el.querySelectorAll("a")].map((a) => [a.textContent, a.className.replace(" flat-mind-a11y", "")]);
     // Semaines du mois (à créer), puis les jours existants.
     expect(links).toContainEqual(["2026-W49", "flat-mind-missing"]);
     expect(links).toContainEqual(["2026-W53", "flat-mind-missing"]);

@@ -1,3 +1,4 @@
+import { activatable } from "../ui/a11y";
 import { ItemView, Menu, Notice, TFile, WorkspaceLeaf, debounce, setIcon } from "obsidian";
 import { toList } from "../core/links";
 import { CREATED_KEY, MODIFIED_KEY } from "../timestamps/history";
@@ -225,7 +226,7 @@ export class PropertiesView extends ItemView {
     handle.addEventListener("mousedown", () => (row.draggable = true));
     handle.addEventListener("mouseup", () => (row.draggable = false));
     // Au toucher, ou sans glisser : la poignée ouvre « Monter / Descendre ».
-    handle.setAttr("role", "button");
+    activatable(handle, "button", `Réordonner « ${field.name} »`);
     handle.addEventListener("click", (evt) => {
       evt.stopPropagation();
       this.openMoveMenu(evt, field, fields);
@@ -311,6 +312,7 @@ export class PropertiesView extends ItemView {
           cls: "flat-mind-def-row is-clickable",
           attr: { "data-key": f.key, "aria-label": f.ownerPath === file.path ? "Modifier la définition" : "Modifier dans le type d'origine" },
         });
+        activatable(li, "button");
         li.addEventListener("click", () => types.openFieldModal(file, f));
         li.createSpan({ cls: "flat-mind-def-name", text: f.name });
         li.createSpan({ cls: "flat-mind-def-desc", text: describeField(model, f) });

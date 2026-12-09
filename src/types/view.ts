@@ -1,3 +1,4 @@
+import { activatable } from "../ui/a11y";
 import { ItemView, TFile, WorkspaceLeaf, debounce, setIcon } from "obsidian";
 import { parseLink } from "../core/links";
 import { sortByName } from "../core/notes";
@@ -80,12 +81,15 @@ export class TypesView extends ItemView {
       const row = item.createDiv({ cls: "flat-mind-type-row" });
       const toggle = row.createDiv({ cls: "clickable-icon flat-mind-type-toggle", attr: { "aria-label": open ? "Replier" : "Déplier" } });
       setIcon(toggle, open ? "chevron-down" : "chevron-right");
+      activatable(toggle, "button");
+      toggle.setAttribute("aria-expanded", String(open));
       toggle.addEventListener("click", () => {
         if (open) this.expanded.delete(typeFile.path);
         else this.expanded.add(typeFile.path);
         this.render();
       });
       const name = row.createSpan({ cls: "flat-mind-type-name is-link", text: this.module.typeLabel(typeFile), attr: { "aria-label": "Ouvrir la définition du type" } });
+      activatable(name, "link");
       name.addEventListener("click", () => void this.module.plugin.openFile(typeFile));
       if (def.extendsRaw !== undefined && def.extendsRaw !== null && def.extendsRaw !== "") {
         const link = parseLink(def.extendsRaw);
@@ -107,6 +111,7 @@ export class TypesView extends ItemView {
       if (own.length === 0) body.createDiv({ cls: "flat-mind-empty", text: "Aucune fiche." });
       for (const f of own) {
         const link = body.createDiv({ cls: "flat-mind-type-fiche is-link", text: notes.displayName(f), attr: { "data-path": f.path } });
+        activatable(link, "link", `Ouvrir ${notes.displayName(f)}`);
         link.addEventListener("click", () => void this.module.plugin.openFile(f));
       }
     }

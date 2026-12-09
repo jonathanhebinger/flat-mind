@@ -1,3 +1,4 @@
+import { activatable } from "../ui/a11y";
 import { App, Modal, Notice, Setting, TFile } from "obsidian";
 import { sortByName } from "../core/notes";
 import { chooseNote } from "../ui/suggest";
@@ -107,7 +108,7 @@ export class CreateNoteModal extends Modal {
     this.parentsEl.empty();
     for (const p of this.parents) {
       const chip = this.parentsEl.createSpan({ cls: "flat-mind-chip", text: this.module.notes.displayName(p) });
-      const x = chip.createSpan({ cls: "flat-mind-chip-remove", text: "×", attr: { "aria-label": "Retirer" } });
+      const x = activatable(chip.createSpan({ cls: "flat-mind-chip-remove", text: "×", attr: { "aria-label": `Retirer ${this.module.notes.displayName(p)}` } }), "button");
       x.addEventListener("click", () => {
         this.parents = this.parents.filter((q) => q !== p);
         this.refreshParents();

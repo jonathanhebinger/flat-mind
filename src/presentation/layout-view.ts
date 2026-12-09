@@ -1,3 +1,4 @@
+import { activatable } from "../ui/a11y";
 import type { TFile } from "obsidian";
 import { CREATED_KEY, MODIFIED_KEY } from "../timestamps/history";
 import { CHILDREN_KEY, FieldDef, LAYOUT_BASE_KEYS, LayoutFormat, ResolvedType, isListField } from "../types/model";
@@ -53,6 +54,7 @@ export function renderZone(module: PresentationModule, type: ResolvedType, file:
   for (const entry of entries) {
     const row = grid.createDiv({ cls: `flat-mind-layout-item is-${entry.format}`, attr: { "data-key": entry.key } });
     const label = row.createDiv({ cls: "flat-mind-layout-label", text: entry.label });
+    activatable(label, "button", `${entry.label} : disposition des fiches`);
     label.addEventListener("click", onLabelClick);
     const value = row.createDiv({ cls: "flat-mind-layout-value flat-mind-prop-value" });
     cells.layoutCell(value, entry.key, entry.format, entry.field);

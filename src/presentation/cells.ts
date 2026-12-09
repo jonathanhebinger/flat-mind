@@ -8,6 +8,7 @@ import { CREATED_KEY, MODIFIED_KEY } from "../timestamps/history";
 import { CHILDREN_KEY, FieldDef, LayoutFormat } from "../types/model";
 import { readValue } from "../types/values";
 import { familyOf } from "../types/definitions";
+import { activatable } from "../ui/a11y";
 import { chooseNote, chooseOrCreateNote } from "../ui/suggest";
 import { chip, iconButton, renderValue } from "./controls";
 import { valueEditor } from "./inline-edit";
@@ -77,16 +78,17 @@ export class PropertyCells {
       cell.removeClass("is-editing");
       const read = readValue(field, stored);
       if (read.state === "invalid") cell.createDiv({ cls: "flat-mind-warning", text: `Valeur conservée mais invalide : ${read.reason}.` });
-      const display = cell.createDiv({ cls: "flat-mind-prop-display is-clickable", attr: { tabindex: "0", "aria-label": "Modifier" } });
+      const display = cell.createDiv({ cls: "flat-mind-prop-display is-clickable", attr: { "aria-label": `Modifier ${field.name}` } });
       this.displayValue(display, field, stored, format);
+      activatable(display, "button");
       display.addEventListener("click", (e) => {
         if (!(e.target as HTMLElement).closest("a")) edit();
       });
-      display.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter") return;
-        e.preventDefault();
-        edit();
-      });
+    };
+    /** Fin d'édition : la valeur s'affiche et garde le focus, pour continuer au clavier. */
+    const done = () => {
+      show();
+      cell.querySelector<HTMLElement>(".flat-mind-prop-display")?.focus();
     };
     const edit = () => {
       cell.empty();
@@ -103,10 +105,10 @@ export class PropertyCells {
           return;
         }
         if (!same(parsed.value, stored) && (await commit(parsed.value))) stored = parsed.value;
-        show();
+        done();
       };
       iconButton(actions, "check", "Enregistrer", save).addClass("flat-mind-edit-save");
-      iconButton(actions, "x", "Annuler", show).addClass("flat-mind-edit-cancel");
+      iconButton(actions, "x", "Annuler", done).addClass("flat-mind-edit-cancel");
       editor.el.addEventListener("keydown", (e) => {
         const multiline = (e.target as HTMLElement).tagName === "TEXTAREA";
         if (e.key === "Enter" && (!multiline || e.ctrlKey || e.metaKey)) {
@@ -115,7 +117,7 @@ export class PropertyCells {
         } else if (e.key === "Escape") {
           e.preventDefault();
           e.stopPropagation();
-          show();
+          done();
         }
       });
       editor.focus();
@@ -159,10 +161,16 @@ export class PropertyCells {
       );
     }
     if (e.inverse) chips.createSpan({ cls: "flat-mind-hint", text: "⇄" });
-    iconButton(cell, "plus", "Ajouter une cible", async () => {
+    const add = iconButton(cell, "plus", "Ajouter une cible", async () => {
       const existing = new Set(sync.values(file, e).map((v) => v.file?.path));
       const candidates = this.module.types.registry.compatibleNotes(e.targetPath).filter((f) => f !== file && !existing.has(f.path));
+      const root = cell.closest<HTMLElement>(".view-content, .flat-mind-decorations") ?? cell;
       const chosen = await chooseOrCreateNote(this.app, this.notes, candidates, e.name);
+      // Modale fermée (choix ou annulation) : le focus revient sur le bouton d'ajout de cette
+      // relation, même redessiné. Une création ouvre sa propre fenêtre, qui garde le focus.
+      if (!chosen || chosen instanceof TFile) {
+        window.setTimeout(() => root.querySelector<HTMLElement>(`[data-relation-add="${e.key}"]`)?.focus(), 60);
+      }
       if (!chosen) return;
       if (chosen instanceof TFile) {
         await sync.addTarget(file, e, chosen);
@@ -171,6 +179,7 @@ export class PropertyCells {
       // Cible absente : création par le parcours habituel, puis ajout à la relation d'origine.
       this.createTarget(e, chosen.create);
     });
+    add.setAttribute("data-relation-add", e.key);
   }
 
   /** Nouvelle fiche du type cible (ou d'un sous-type), liée à la relation une fois créée. */
