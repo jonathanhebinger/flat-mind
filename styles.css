@@ -180,3 +180,25 @@
 .flat-mind-delete-section.is-cleaned li { color: var(--text-normal); }
 .flat-mind-delete-intro { margin: 0 0 var(--size-4-1); font-size: var(--font-ui-smaller); color: var(--text-faint); }
 .flat-mind-delete-section.is-reported, .flat-mind-delete-section.is-body { border-inline-start: 2px solid var(--background-modifier-border); padding-inline-start: var(--size-4-2); }
+
+/* Écran tactile (TASK-31) : actions visibles sans survol, cibles plus grandes, mise en page étroite. */
+.flat-mind-row-menu { display: none; padding: 2px; color: var(--text-faint); }
+.flat-mind-row-menu svg { width: 14px; height: 14px; }
+.flat-mind-row:hover .flat-mind-row-menu, .flat-mind-row.has-focus .flat-mind-row-menu,
+.flat-mind-folder-row:hover .flat-mind-row-menu { display: inline-flex; }
+.flat-mind-layout-row .flat-mind-layout-up, .flat-mind-layout-row .flat-mind-layout-down { padding: 2px; }
+.flat-mind-layout-row button:disabled { opacity: 0.3; }
+.flat-mind-layout-row { flex-wrap: wrap; }
+body.is-mobile .flat-mind-row-menu { display: inline-flex; }
+body.is-mobile .flat-mind-row-menu svg, body.is-mobile .flat-mind-drag-handle svg { width: 18px; height: 18px; }
+body.is-mobile .flat-mind-drag-handle { opacity: 1; padding: 2px 4px; }
+body.is-mobile .flat-mind-layout-row { cursor: default; padding: var(--size-4-1); }
+body.is-mobile .flat-mind-prop .clickable-icon { padding: var(--size-4-1); }
+@media (hover: none) {
+  .flat-mind-row-menu { display: inline-flex; }
+  .flat-mind-drag-handle { opacity: 1; }
+}
+@media (max-width: 480px) {
+  .flat-mind-prop { grid-template-columns: 1fr; gap: 2px; }
+  .flat-mind-prop-label { padding-top: 0; font-size: var(--font-ui-smaller); }
+}

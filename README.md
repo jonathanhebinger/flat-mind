@@ -236,6 +236,17 @@ Dans le panneau, la définition d'un type sépare ses **Champs** et ses **Relati
 
 Titres de référence `2026-12-05` pour un jour, `2026-W49` pour une semaine ISO, `2026-12` pour un mois et `2026` pour une année. Le frontmatter enregistre le type et les dates de la période. Le raccourci **Aujourd’hui** ouvre la note du jour ou la crée depuis son template. **Précédent** et **Suivant** visent exactement le jour ou la semaine voisine et créent la note si elle manque. Une même période ouvre toujours la même note.
 
+### Sur téléphone et tablette
+
+Le même build fonctionne sur Android et iOS (`isDesktopOnly: false`). Le code n'utilise aucune API Node ni Electron, et un test le vérifie. Toutes les actions passent par un tap :
+
+- **Explorateur.** Chaque ligne porte un bouton **⋯**. Il ouvre le même menu que le clic droit : ajouter ou retirer un parent, nouvelle note enfant, masquer, supprimer. Le menu d'un dossier propose la création d'une fiche. Un tap sur le chevron déplie la note, un tap sur le titre l'ouvre. iOS ne déclenche pas de clic droit par appui long, d'où ce bouton.
+- **Panneau des propriétés.** Un tap sur la poignée d'un champ propose **Monter** ou **Descendre**, ce qui réordonne `Fields` comme le glisser-déposer. Sur un écran étroit, chaque libellé passe au-dessus de sa valeur.
+- **Disposition des fiches.** Chaque élément a des boutons **Monter** et **Descendre** dans sa zone, et un menu qui le déplace vers En-tête, Pied de note ou Masqué.
+- **Journal.** La barre de la note de période et les commandes **Aujourd'hui**, **Précédent** et **Suivant** suffisent. Ces commandes peuvent être ajoutées à la barre d'outils mobile d'Obsidian.
+
+Installation sur l'appareil : copier `main.js`, `manifest.json` et `styles.css` dans `<coffre>/.obsidian/plugins/flat-mind/`. Avec Obsidian Sync, activer la synchronisation des modules complémentaires installés suffit. Le frontmatter et les réglages (`data.json`) ont le même format partout.
+
 ## Reprise du coffre existant
 
 La convention ci-dessus vaut pour toute note créée ou modifiée par le plugin. Le coffre existant suit un format plus ancien. Sa reprise est une intervention ponctuelle, sur une copie d'abord, suivie dans **TASK-17**. Aucun code de compatibilité n'est conservé dans le plugin.

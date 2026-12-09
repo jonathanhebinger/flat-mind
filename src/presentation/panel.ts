@@ -1,4 +1,4 @@
-import { ItemView, Notice, TFile, WorkspaceLeaf, debounce, setIcon } from "obsidian";
+import { ItemView, Menu, Notice, TFile, WorkspaceLeaf, debounce, setIcon } from "obsidian";
 import { toList } from "../core/links";
 import { CREATED_KEY, MODIFIED_KEY } from "../timestamps/history";
 import type { FieldDef, TypeModel } from "../types/model";
@@ -146,7 +146,7 @@ export class PropertiesView extends ItemView {
       for (const field of type.fields) {
         used.add(field.key);
         const cell = this.renderField(section, field);
-        this.draggable(cell.parentElement!, field);
+        this.draggable(cell.parentElement!, field, type.fields);
       }
     }
 
@@ -212,7 +212,7 @@ export class PropertiesView extends ItemView {
    * Glisser-déposer d'une ligne du type : l'ordre est celui de `Fields` du type qui définit le
    * champ. Une ligne ne se dépose que sur un champ du même type propriétaire.
    */
-  private draggable(row: HTMLElement, field: FieldDef): void {
+  private draggable(row: HTMLElement, field: FieldDef, fields: FieldDef[]): void {
     const types = this.module.types;
     const owner = types.registry.current.defs.get(field.ownerPath)?.name ?? field.ownerPath;
     row.addClass("is-draggable");
@@ -223,6 +223,13 @@ export class PropertiesView extends ItemView {
     label.prepend(handle);
     // Rendre la ligne déplaçable seulement depuis la poignée : la sélection dans les saisies reste libre.
     handle.addEventListener("mousedown", () => (row.draggable = true));
+    handle.addEventListener("mouseup", () => (row.draggable = false));
+    // Au toucher, ou sans glisser : la poignée ouvre « Monter / Descendre ».
+    handle.setAttr("role", "button");
+    handle.addEventListener("click", (evt) => {
+      evt.stopPropagation();
+      this.openMoveMenu(evt, field, fields);
+    });
     const accepts = () => !!this.dragged && this.dragged.key !== field.key && this.dragged.ownerPath === field.ownerPath;
     row.addEventListener("dragstart", (e) => {
       this.dragged = field;
@@ -250,6 +257,24 @@ export class PropertiesView extends ItemView {
       const typeFile = this.module.notes.fileByPath(field.ownerPath);
       if (typeFile) void types.moveField(typeFile, moved.key, field.key);
     });
+  }
+
+  /** Déplace le champ d'un cran parmi les champs du même type propriétaire. */
+  private openMoveMenu(evt: MouseEvent, field: FieldDef, fields: FieldDef[]): void {
+    const siblings = fields.filter((f) => f.ownerPath === field.ownerPath);
+    const index = siblings.findIndex((f) => f.key === field.key);
+    const typeFile = this.module.notes.fileByPath(field.ownerPath);
+    if (!typeFile || index < 0) return;
+    const menu = new Menu();
+    const step = (title: string, icon: string, target: FieldDef | undefined) =>
+      menu.addItem((i) => {
+        i.setTitle(title).setIcon(icon);
+        if (target) i.onClick(() => void this.module.types.moveField(typeFile, field.key, target.key));
+        else i.setDisabled(true);
+      });
+    step("Monter", "arrow-up", siblings[index - 1]);
+    step("Descendre", "arrow-down", siblings[index + 1]);
+    menu.showAtMouseEvent(evt);
   }
 
   private renderTypeDefinition(section: HTMLElement, file: TFile): void {

@@ -436,6 +436,11 @@ export class MenuItem {
   setSection() {
     return this;
   }
+  disabled = false;
+  setDisabled(d: boolean) {
+    this.disabled = d;
+    return this;
+  }
   warning = false;
   setWarning(w: boolean) {
     this.warning = w;

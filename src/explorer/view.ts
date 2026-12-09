@@ -175,19 +175,8 @@ export class ExplorerView extends ItemView {
       this.focusKey = key;
       this.toggle(key);
     });
-    self.addEventListener("contextmenu", (evt) => {
-      const types = this.module.plugin.module("types");
-      if (!types) return;
-      evt.preventDefault();
-      const menu = new Menu();
-      menu.addItem((i) =>
-        i
-          .setTitle("Nouvelle fiche dans ce dossier…")
-          .setIcon("file-plus-2")
-          .onClick(() => types.openCreateModal({ folder: group.path })),
-      );
-      menu.showAtMouseEvent(evt);
-    });
+    self.addEventListener("contextmenu", (evt) => this.openFolderMenu(evt, group.path));
+    if (this.module.plugin.module("types")) this.menuButton(self, `Actions du dossier ${group.name}`, (evt) => this.openFolderMenu(evt, group.path));
     if (open) {
       const childrenEl = item.createDiv({ cls: "tree-item-children nav-folder-children", attr: { role: "group" } });
       this.renderGroupContent(group, childrenEl);
@@ -292,6 +281,7 @@ export class ExplorerView extends ItemView {
       if (evt.button === 1) void this.module.plugin.openFile(file, true);
     });
     self.addEventListener("contextmenu", (evt) => this.openMenu(evt, file, ancestors));
+    this.menuButton(flair, `Actions de ${title}`, (evt) => this.openMenu(evt, file, ancestors));
     this.bindDrag(self, path);
 
     if (open) {
@@ -401,7 +391,36 @@ export class ExplorerView extends ItemView {
     return null;
   }
 
+  /**
+   * Bouton « ⋯ » d'une ligne : le même menu que le clic droit, au toucher (iOS ne déclenche pas
+   * de clic droit par appui long). Toujours visible sur mobile, au survol sur ordinateur.
+   */
+  private menuButton(parent: HTMLElement, label: string, open: (evt: MouseEvent) => void): void {
+    const btn = parent.createDiv({ cls: "clickable-icon flat-mind-row-menu", attr: { "aria-label": label, role: "button" } });
+    setIcon(btn, "more-horizontal");
+    btn.addEventListener("click", (evt) => {
+      evt.stopPropagation();
+      evt.preventDefault();
+      open(evt);
+    });
+  }
+
+  private openFolderMenu(evt: MouseEvent, folder: string): void {
+    const types = this.module.plugin.module("types");
+    if (!types) return;
+    evt.preventDefault();
+    const menu = new Menu();
+    menu.addItem((i) =>
+      i
+        .setTitle("Nouvelle fiche dans ce dossier…")
+        .setIcon("file-plus-2")
+        .onClick(() => types.openCreateModal({ folder })),
+    );
+    menu.showAtMouseEvent(evt);
+  }
+
   private openMenu(evt: MouseEvent, file: TFile, ancestors: string[]): void {
+    evt.preventDefault();
     const menu = new Menu();
     const parentPath = ancestors[ancestors.length - 1];
     menu.addItem((i) =>

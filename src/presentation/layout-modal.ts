@@ -115,7 +115,16 @@ export class LayoutModal extends Modal {
         this.render();
       });
     }
-    // Sans glisser-déposer (écran tactile) : choisir la zone dans un menu.
+    // Sans glisser-déposer (écran tactile) : monter, descendre, et choisir la zone dans un menu.
+    const count = this.zones[zone].length;
+    const step = (cls: string, icon: string, label: string, to: number) => {
+      const btn = row.createEl("button", { cls: `clickable-icon ${cls}`, attr: { "aria-label": label } });
+      setIcon(btn, icon);
+      if (to < 0 || to >= count) btn.disabled = true;
+      else btn.addEventListener("click", () => this.move({ zone, index }, zone, to));
+    };
+    step("flat-mind-layout-up", "arrow-up", "Monter", index - 1);
+    step("flat-mind-layout-down", "arrow-down", "Descendre", index + 1);
     const select = row.createEl("select", { cls: "dropdown flat-mind-layout-move", attr: { "aria-label": "Zone" } });
     for (const z of ZONES) {
       const o = select.createEl("option", { text: z.label });
