@@ -342,6 +342,18 @@ Le même ensemble de trois fichiers sert partout : `main.js`, `manifest.json`, `
 
 Mise à jour : remplacer les trois fichiers, puis désactiver et réactiver Flat Mind dans **Modules complémentaires**, ou redémarrer Obsidian (le forcer à quitter sur mobile). `data.json`, qui contient les réglages, reste en place. Vérifier ensuite dans **Paramètres → Flat Mind → Build** que la révision affichée est celle de `BUILD.json`, et la noter dans le compte rendu d'essai.
 
+### Publier une release
+
+Une release publie la révision qui a passé la recette, et seulement elle.
+
+1. Construire la révision avec `npm run package -- <révision>`, l'installer sur chaque appareil de recette et faire la recette (TASK-31, TASK-37, TASK-47).
+2. Compléter `docs/releases/<version>.md` : révision, résultats vérifiés sur ordinateur, Android et iOS, limites, canaux de distribution. Retirer toutes les mentions « À COMPLÉTER ».
+3. `node scripts/release.mjs release/flat-mind-<version>-<révision>`. Le script vérifie les empreintes de `BUILD.json`, le manifeste (identique à celui de la révision, version au format x.y.z), `versions.json` (version → `minAppVersion`), le tag éventuel (il doit désigner cette révision) et les notes de version. Il rassemble ensuite les fichiers dans `release/publish-<version>/` et affiche les commandes de tag et de publication. Il ne publie rien. `--draft` permet d'essayer la procédure avec des notes encore incomplètes.
+4. Après accord : créer et envoyer le tag (nom = version du manifeste, sans « v »), puis créer la release GitHub avec `NOTES.md` et les fichiers joints `main.js`, `manifest.json`, `styles.css` et `BUILD.json`.
+5. Réinstaller à partir des fichiers téléchargés depuis la release sur un coffre de test, et vérifier la révision dans **Paramètres → Flat Mind → Build**.
+
+Pour une version suivante : changer `version` dans `manifest.json` et `package.json`, ajouter la ligne `"<version>": "<minAppVersion>"` à `versions.json`, puis écrire `docs/releases/<version>.md`.
+
 ### Mesurer la réactivité sur un appareil
 
 Sur le build de recette, dans le coffre à mesurer :
