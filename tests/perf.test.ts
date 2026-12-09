@@ -91,7 +91,7 @@ describe("TASK-47 mesures de réactivité", () => {
     const field = types.registry.current.resolveType("Flat Mind/Sources · 3.md")!.fields.find((f) => f.key === "sources_auteurs")!;
     const cell = document.body.createDiv();
     new PropertyCells(plugin.module("presentation")!, f0).field(cell, field);
-    cell.querySelector<HTMLElement>('[aria-label="Ajouter une cible"]')!.click();
+    cell.querySelector<HTMLElement>(".flat-mind-relation-add")!.click();
     await settle(5);
     const modal = (Modal as any).opened.at(-1);
     modal.getSuggestions("Alias 19");

@@ -53,8 +53,9 @@ export interface CreateChoice {
 const isCreate = (item: TFile | CreateChoice): item is CreateChoice => !(item instanceof TFile) && typeof (item as CreateChoice).create === "string";
 
 /**
- * Choix d'une note, ou création d'une fiche portant le texte recherché : l'entrée
- * « Créer « … » » suit toujours les résultats dès que la recherche n'est pas vide.
+ * Choix d'une note, ou création d'une fiche : sans recherche, « Créer une fiche… » est en tête de
+ * liste (titre à saisir dans la fenêtre de création) ; avec une recherche, « Créer « … » » suit
+ * les résultats et reprend le texte saisi.
  */
 export class NoteOrCreateSuggestModal extends FuzzySuggestModal<TFile | CreateChoice> {
   constructor(
@@ -68,7 +69,7 @@ export class NoteOrCreateSuggestModal extends FuzzySuggestModal<TFile | CreateCh
     this.setPlaceholder(placeholder);
     this.setInstructions([
       { command: "↑↓", purpose: "parcourir" },
-      { command: "↵", purpose: "choisir, ou créer la fiche en dernière ligne" },
+      { command: "↵", purpose: "choisir, ou créer une fiche (ligne Créer)" },
       { command: "échap", purpose: "annuler" },
     ]);
   }
@@ -86,6 +87,7 @@ export class NoteOrCreateSuggestModal extends FuzzySuggestModal<TFile | CreateCh
     const results = perf.time("Sélecteur : recherche (calcul)", () => super.getSuggestions(query));
     const text = query.trim();
     if (text) results.push({ item: { create: text }, match: { score: 0, matches: [] } });
+    else results.unshift({ item: { create: "" }, match: { score: 0, matches: [] } });
     return results;
   }
 
@@ -93,8 +95,8 @@ export class NoteOrCreateSuggestModal extends FuzzySuggestModal<TFile | CreateCh
     const item = match.item;
     if (isCreate(item)) {
       el.addClass("flat-mind-suggest-create");
-      el.createDiv({ text: `Créer « ${item.create} »…` });
-      el.createDiv({ cls: "flat-mind-suggest-path", text: "Nouvelle fiche" });
+      el.createDiv({ text: item.create ? `Créer « ${item.create} »…` : "Créer une fiche…" });
+      el.createDiv({ cls: "flat-mind-suggest-path", text: item.create ? "Nouvelle fiche" : "Nouvelle fiche, titre à saisir" });
       return;
     }
     renderNote(this.notes, item, el);

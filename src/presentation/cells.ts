@@ -163,7 +163,8 @@ export class PropertyCells {
       );
     }
     if (e.inverse) chips.createSpan({ cls: "flat-mind-hint", text: "⇄" });
-    const add = iconButton(cell, "plus", "Ajouter une cible", async () => {
+    // En fin de liste, y compris vide : choisir une fiche existante ou en créer une.
+    const add = iconButton(chips, "plus", `Ajouter ou créer : ${e.name}`, async () => {
       perf.untilPaint("Sélecteur de relation : ouverture (affiché)");
       const existing = new Set(sync.values(file, e).map((v) => v.file?.path));
       const candidates = this.module.types.registry.compatibleNotes(e.targetPath).filter((f) => f !== file && !existing.has(f.path));
@@ -182,6 +183,7 @@ export class PropertyCells {
       // Cible absente : création par le parcours habituel, puis ajout à la relation d'origine.
       this.createTarget(e, chosen.create);
     });
+    add.addClass("flat-mind-relation-add");
     add.setAttribute("data-relation-add", e.key);
   }
 

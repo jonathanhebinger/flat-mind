@@ -46,7 +46,7 @@ async function start() {
     [...view.contentEl.querySelectorAll<HTMLElement>(".flat-mind-prop")].find((r) => r.querySelector(".flat-mind-prop-label")?.textContent === label)!;
   /** Ouvre le sélecteur de la relation depuis sa ligne ; renvoie la modale de recherche. */
   const picker = async (cell: HTMLElement) => {
-    cell.querySelector<HTMLElement>('[aria-label="Ajouter une cible"]')!.click();
+    cell.querySelector<HTMLElement>(".flat-mind-relation-add")!.click();
     await settle(2);
     return (Modal as any).opened.at(-1) as FuzzySuggestModal<any>;
   };
@@ -70,11 +70,11 @@ async function chooseCreate(modal: FuzzySuggestModal<any>, query: string) {
 const button = (m: Modal, text: string) => [...m.contentEl.querySelectorAll("button")].find((b) => b.textContent === text)!;
 
 describe("TASK-28 créer une note depuis le sélecteur de relation", () => {
-  it("la création est proposée après les résultats, y compris sans résultat, seulement pour une recherche non vide", async () => {
+  it("la création suit les résultats d'une recherche, même sans résultat ; sans recherche, « Créer une fiche… » est en tête (TASK-52)", async () => {
     const { row, picker } = await start();
     const modal = await picker(row("Auteurs"));
-    // Recherche vide : toutes les cibles compatibles, sans entrée de création.
-    expect((modal as any).getSuggestions("  ").map((s: any) => s.item.create ?? s.item.path)).toEqual(["Ray · 54.md"]);
+    // Recherche vide : « Créer une fiche… » (titre à saisir), puis toutes les cibles compatibles.
+    expect((modal as any).getSuggestions("  ").map((s: any) => s.item.create ?? s.item.path)).toEqual(["", "Ray · 54.md"]);
     // Mao est déjà lié : seul Ray (sous-type compatible) est proposé, puis la création.
     const withResults = (modal as any).getSuggestions("ra");
     expect(withResults.map((s: any) => s.item.create ?? s.item.basename)).toEqual(["Ray · 54", "ra"]);
@@ -139,7 +139,7 @@ describe("TASK-28 créer une note depuis le sélecteur de relation", () => {
     const el = document.createElement("div");
     const chat = file("Chat · 55.md");
     renderZone(presentation, plugin.module("types")!.registry.typeOf(chat).type!, chat, el, "footer", () => {});
-    el.querySelector<HTMLElement>('[aria-label="Ajouter une cible"]')!.click();
+    el.querySelector<HTMLElement>(".flat-mind-relation-add")!.click();
     await settle(2);
     const create = await chooseCreate((Modal as any).opened.at(-1), "Alok Kanojia");
     button(create, "Créer").click();

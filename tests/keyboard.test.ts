@@ -65,14 +65,14 @@ describe("TASK-41 contrôles accessibles au clavier", () => {
       [...view.contentEl.querySelectorAll<HTMLElement>(".flat-mind-prop")].find((r) => r.querySelector(".flat-mind-prop-label")?.textContent === label)!;
     const auteurs = row("Auteurs");
     const reachable = tabbable(auteurs).map((el) => el.getAttribute("aria-label"));
-    expect(reachable).toEqual([expect.stringMatching(/^Glisser pour réordonner/), "Ouvrir Mao", "Retirer Mao", "Ajouter une cible"]);
+    expect(reachable).toEqual([expect.stringMatching(/^Glisser pour réordonner/), "Ouvrir Mao", "Retirer Mao", "Ajouter ou créer : Auteurs"]);
 
     key(auteurs.querySelector('[aria-label="Ouvrir Mao"]')!, "Enter");
     await settle();
     expect(ctx.app.workspace.getActiveFile()?.path).toBe("Mao · 56.md");
     ctx.app.workspace.active = ctx.file("Chat · 55.md");
 
-    key(auteurs.querySelector('[aria-label="Ajouter une cible"]')!, " ");
+    key(auteurs.querySelector(".flat-mind-relation-add")!, " ");
     await settle(2);
     expect((Modal as any).opened.at(-1).placeholder).toBe("Auteurs");
     (Modal as any).opened.at(-1).close();

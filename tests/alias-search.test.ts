@@ -43,7 +43,7 @@ describe("TASK-38 retrouver une fiche par alias", () => {
     const row = [...view.contentEl.querySelectorAll<HTMLElement>(".flat-mind-prop")].find(
       (r) => r.querySelector(".flat-mind-prop-label")?.textContent === "Auteurs",
     )!;
-    row.querySelector<HTMLElement>('[aria-label="Ajouter une cible"]')!.click();
+    row.querySelector<HTMLElement>(".flat-mind-relation-add")!.click();
     await settle(2);
     const modal = (Modal as any).opened.at(-1) as FuzzySuggestModal<any>;
     const found = (modal as any).getSuggestions("phs").map((s: any) => s.item.create ?? s.item.path);
