@@ -27,6 +27,13 @@ interface Pending {
 export interface CleanupReport {
   cleaned: string[];
   failed: string[];
+  /** Sources hors du dossier Flat Mind actif : rien n'y est écrit, le nettoyage reste en attente. */
+  outOfScope: string[];
+}
+
+function isPending(x: unknown): x is Pending {
+  const p = x as Pending;
+  return !!p && typeof p.source === "string" && typeof p.key === "string" && typeof p.deleted === "string" && Array.isArray(p.raws);
 }
 
 /**
@@ -44,6 +51,17 @@ export class ReferenceService extends Component {
 
   constructor(private plugin: FlatMindPlugin) {
     super();
+    // Nettoyages restés en échec lors d'une session précédente.
+    this.pending = plugin.storedCleanups.filter(isPending).map((p) => ({ ...p, raws: p.raws.filter((r) => typeof r === "string") }));
+  }
+
+  /** Nettoyages en attente, tels qu'enregistrés dans data.json. */
+  get pendingList(): Pending[] {
+    return this.pending.map((p) => ({ ...p, raws: [...p.raws] }));
+  }
+
+  private persist(): void {
+    void this.plugin.saveSettings().catch((error) => console.error("Flat Mind: nettoyages en attente non enregistrés", error));
   }
 
   private get app() {
@@ -78,7 +96,15 @@ export class ReferenceService extends Component {
         void this.onDeleted(file).then(() => this.rebuild());
       }),
     );
-    workspace.onLayoutReady(() => this.rebuild());
+    workspace.onLayoutReady(() => {
+      this.rebuild();
+      if (this.pending.length) {
+        new Notice(
+          `${this.pending.length} nettoyage(s) de liens vers des notes supprimées en attente. Commande « Relancer le nettoyage des liens vers les notes supprimées ».`,
+          10000,
+        );
+      }
+    });
   }
 
   /** Reconstruit tout l'index (démarrage, changement de module, de type ou de chemins). */
@@ -134,7 +160,7 @@ export class ReferenceService extends Component {
   private async onDeleted(file: TAbstractFile): Promise<CleanupReport> {
     const path = file.path;
     const refs = this.referencesTo(path);
-    if (refs.length === 0) return { cleaned: [], failed: [] };
+    if (refs.length === 0) return { cleaned: [], failed: [], outOfScope: [] };
     const work: Pending[] = [];
     for (const r of refs) {
       const existing = work.find((w) => w.source === r.source && w.key === r.key);
@@ -155,9 +181,22 @@ export class ReferenceService extends Component {
   private async apply(work: Pending[], strict: boolean): Promise<CleanupReport> {
     const cleaned = new Set<string>();
     const failed = new Set<string>();
+    const outOfScope = new Set<string>();
+    const before = this.pending.length;
+    const same = (a: Pending, b: Pending) => a.source === b.source && a.key === b.key && a.deleted === b.deleted;
     for (const item of work) {
       const file = this.notes.fileByPath(item.source);
-      if (!file) continue;
+      // Fiche source disparue : plus rien à nettoyer.
+      if (!file) {
+        this.pending = this.pending.filter((p) => !same(p, item));
+        continue;
+      }
+      // Hors du dossier actif (réglage changé) : aucune écriture, reprise possible plus tard.
+      if (!this.notes.inScope(file.path)) {
+        outOfScope.add(item.source);
+        if (!this.pending.some((p) => same(p, item))) this.pending.push(item);
+        continue;
+      }
       const raws = new Set(item.raws);
       try {
         await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
@@ -168,14 +207,15 @@ export class ReferenceService extends Component {
           fm[item.key] = next;
           cleaned.add(item.source);
         });
-        this.pending = this.pending.filter((p) => !(p.source === item.source && p.key === item.key && p.deleted === item.deleted));
+        this.pending = this.pending.filter((p) => !same(p, item));
       } catch (error) {
         console.error("Flat Mind: nettoyage des liens non écrit", error);
         failed.add(item.source);
-        if (!this.pending.some((p) => p.source === item.source && p.key === item.key && p.deleted === item.deleted)) this.pending.push(item);
+        if (!this.pending.some((p) => same(p, item))) this.pending.push(item);
       }
     }
-    return { cleaned: [...cleaned], failed: [...failed] };
+    if (this.pending.length !== before || failed.size || cleaned.size) this.persist();
+    return { cleaned: [...cleaned], failed: [...failed], outOfScope: [...outOfScope] };
   }
 
   private warnFailures(paths: string[]): void {
@@ -196,9 +236,16 @@ export class ReferenceService extends Component {
 
   /** Relance les nettoyages en échec, sans toucher aux valeurs qui mènent de nouveau à une note. */
   async retry(): Promise<CleanupReport> {
+    if (this.pending.length === 0) {
+      new Notice("Aucun lien en attente de nettoyage.");
+      return { cleaned: [], failed: [], outOfScope: [] };
+    }
     const report = await this.apply([...this.pending], true);
     if (report.failed.length) this.warnFailures(report.failed);
-    else new Notice(report.cleaned.length ? `Nettoyage relancé : ${report.cleaned.length} note(s).` : "Aucun lien en attente de nettoyage.");
+    const parts = [`Nettoyage relancé : ${report.cleaned.length} note(s) modifiée(s).`];
+    if (this.pending.length) parts.push(`${this.pending.length} en attente.`);
+    if (report.outOfScope.length) parts.push(`Hors du dossier Flat Mind, non modifiées : ${report.outOfScope.map((p) => p.split("/").pop()).join(", ")}.`);
+    if (!report.failed.length) new Notice(parts.join(" "), 8000);
     return report;
   }
 }

@@ -26,10 +26,14 @@ export default class FlatMindPlugin extends Plugin {
   notes!: NoteService;
   decorations!: DecorationService;
   references!: ReferenceService;
+  /** Nettoyages de liens en attente lus au démarrage ; conservés dans data.json avec les réglages. */
+  storedCleanups: unknown[] = [];
   private active = new Map<ModuleId, FeatureModule>();
 
   override async onload(): Promise<void> {
-    this.settings = mergeSettings(await this.loadData());
+    const data = await this.loadData();
+    this.settings = mergeSettings(data);
+    this.storedCleanups = Array.isArray(data?.pendingCleanups) ? data.pendingCleanups : [];
     this.notes = new NoteService(this.app, () => this.settings.rootFolder);
     this.decorations = this.addChild(new DecorationService(this));
     this.references = this.addChild(new ReferenceService(this));
@@ -61,7 +65,7 @@ export default class FlatMindPlugin extends Plugin {
   }
 
   async saveSettings(): Promise<void> {
-    await this.saveData(this.settings);
+    await this.saveData({ ...this.settings, pendingCleanups: this.references?.pendingList ?? this.storedCleanups });
   }
 
   isEnabled(id: ModuleId): boolean {
