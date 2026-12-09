@@ -188,6 +188,8 @@ Layout:
 
 Flat Mind ne lit et ne modifie que les fichiers d’un seul dossier du coffre, `Flat Mind` par défaut, et de ses sous-dossiers. Ce dossier regroupe les fiches, les notes de type, les templates et le journal. Les fiches et les types peuvent y rester à plat. Le journal et les templates occupent des sous-dossiers. Les autres dossiers des réglages sont relatifs à ce dossier. Un fichier situé ailleurs, par exemple `AGENTS.md` ou un dossier d’outils, reste un fichier Obsidian ordinaire et n’apparaît dans aucune vue de Flat Mind. Un lien vers un tel fichier n’est pas résolu par Flat Mind et apparaît comme parent introuvable.
 
+Le réglage **Dossier Flat Mind** s'applique seulement à la validation : **Valider** n'accepte qu'un dossier existant du coffre, puis relance les modules. Saisir, vider le champ ou **Annuler** garde le dernier dossier validé. Au renommage d'une fiche, Obsidian met à jour le chemin des liens dans tout le coffre ; Flat Mind ne réécrit le texte affiché `[[…|titre]]` que dans les fichiers de ce dossier.
+
 Le plugin ne migre et ne déplace aucun fichier existant. Pour reprendre un coffre existant :
 
 1. Créer le dossier `Flat Mind`, ou choisir un autre dossier dans **Paramètres → Flat Mind → Dossier Flat Mind**.

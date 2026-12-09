@@ -107,7 +107,8 @@ export class IdentityModule extends FeatureModule {
       }
     }
     const sources = Object.entries(this.app.metadataCache.resolvedLinks)
-      .filter(([source, links]) => source !== file.path && links[file.path])
+      // Libellés mis à jour dans le périmètre seulement ; Obsidian suit le chemin des liens partout.
+      .filter(([source, links]) => source !== file.path && links[file.path] && this.notes.inScope(source))
       .map(([source]) => source);
 
     const startPath = file.path;

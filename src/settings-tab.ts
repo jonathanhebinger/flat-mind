@@ -1,11 +1,9 @@
-import { App, PluginSettingTab, Setting, debounce } from "obsidian";
+import { App, PluginSettingTab, Setting } from "obsidian";
 import type FlatMindPlugin from "./main";
+import { renderRootFolderSetting } from "./root-folder";
 import { MODULES } from "./settings";
 
 export class FlatMindSettingTab extends PluginSettingTab {
-  /** Relance les modules une fois la saisie du dossier racine terminée. */
-  private restartSoon = debounce(() => this.plugin.restartAll(), 800, true);
-
   constructor(app: App, private plugin: FlatMindPlugin) {
     super(app, plugin);
   }
@@ -15,19 +13,7 @@ export class FlatMindSettingTab extends PluginSettingTab {
     const s = this.plugin.settings;
     containerEl.empty();
 
-    new Setting(containerEl)
-      .setName("Dossier Flat Mind")
-      .setDesc(
-        "Seul dossier lu et modifié par Flat Mind, sous-dossiers compris : fiches, types, templates et journal. " +
-          "Les autres dossiers des réglages y sont relatifs. Les fichiers existants se déplacent à la main.",
-      )
-      .addText((t) =>
-        t.setValue(s.rootFolder).onChange(async (v) => {
-          s.rootFolder = v.trim();
-          await this.plugin.saveSettings();
-          this.restartSoon();
-        }),
-      );
+    renderRootFolderSetting(containerEl, this.plugin);
 
     new Setting(containerEl).setName("Modules").setHeading();
     for (const info of MODULES) {
