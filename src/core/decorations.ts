@@ -27,7 +27,10 @@ interface Host {
 export class DecorationService extends Component {
   private providers = new Map<string, DecorationProvider>();
   private refreshSoon = debounce(() => this.refreshAll(), 150, true);
-  /** Un rafraîchissement a été différé pendant une saisie. */
+  /**
+   * Un bandeau d'au moins un volet a été laissé tel quel pendant une saisie. Remis à zéro une seule
+   * fois par passage sur tous les volets : un volet actualisé ensuite ne l'efface pas.
+   */
   private deferred = false;
 
   constructor(private plugin: FlatMindPlugin) {
@@ -68,13 +71,13 @@ export class DecorationService extends Component {
   }
 
   refreshAll(): void {
+    this.deferred = false;
     this.plugin.app.workspace.iterateAllLeaves((leaf) => {
       if (leaf.view instanceof MarkdownView) this.decorate(leaf.view);
     });
   }
 
   private decorate(view: MarkdownView): void {
-    this.deferred = false;
     const file = view.file;
     for (const { position, host } of this.hosts(view)) {
       const cls = `${CONTAINER_CLASS}.is-${position}`;

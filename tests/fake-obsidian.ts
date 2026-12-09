@@ -335,7 +335,11 @@ export class Workspace extends Events {
   onLayoutReady(cb: () => void): void {
     cb();
   }
-  iterateAllLeaves(): void {}
+  /** Volets ouverts simulés : `{ view }` par volet. */
+  leaves: { view: unknown }[] = [];
+  iterateAllLeaves(cb: (leaf: { view: unknown }) => void): void {
+    this.leaves.forEach(cb);
+  }
   getLeavesOfType(): any[] {
     return [];
   }
