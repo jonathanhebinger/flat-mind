@@ -131,7 +131,8 @@ describe("TASK-13 semaine, mois et année", () => {
     // Semaines du mois (à créer), puis les jours existants.
     expect(links).toContainEqual(["2026-W49", "flat-mind-missing"]);
     expect(links).toContainEqual(["2026-W53", "flat-mind-missing"]);
-    expect(el.querySelector(".flat-mind-journal-days")!.textContent).toBe("Jours (2) : 12-0112-06");
+    expect(el.querySelector(".flat-mind-journal-days-section summary")!.textContent).toBe("Jours (2)");
+    expect(el.querySelector(".flat-mind-journal-days")!.textContent).toBe("12-0112-06");
     expect(await app.vault.read(month)).toBe(before);
   });
 });

@@ -236,7 +236,7 @@ Dans le panneau, la définition d'un type sépare ses **Champs** et ses **Relati
 
 ### Journal
 
-Titres de référence `2026-12-05` pour un jour, `2026-W49` pour une semaine ISO, `2026-12` pour un mois et `2026` pour une année. Le frontmatter enregistre le type et les dates de la période. Le raccourci **Aujourd’hui** ouvre la note du jour ou la crée depuis son template. **Précédent** et **Suivant** visent exactement le jour ou la semaine voisine et créent la note si elle manque. Une même période ouvre toujours la même note.
+Titres de référence `2026-12-05` pour un jour, `2026-W49` pour une semaine ISO, `2026-12` pour un mois et `2026` pour une année. Le frontmatter enregistre le type et les dates de la période. Le raccourci **Aujourd’hui** ouvre la note du jour ou la crée depuis son template. **Précédent** et **Suivant** visent exactement le jour ou la semaine voisine et créent la note si elle manque. Une même période ouvre toujours la même note. Dans une note de mois ou d’année, les jours existants sont regroupés sous **Jours (N)**, replié par défaut : la liste ne repousse pas le contenu de la note. Un clic, Entrée ou Espace la déplie ; elle reste dépliée pour cette note jusqu’à ce qu’on la replie. La navigation, les périodes englobantes et les semaines ou mois restent toujours visibles.
 
 Deux réglages rattachent le journal au coffre, sans déplacer aucune note :
 

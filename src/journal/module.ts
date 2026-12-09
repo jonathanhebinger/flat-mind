@@ -28,6 +28,8 @@ export class JournalModule extends FeatureModule {
   private inflight = new Map<string, Promise<TFile>>();
   /** Notes créées dont le cache de métadonnées n'est peut-être pas encore à jour. */
   private created = new Map<string, string>();
+  /** Agrégats dont la liste des jours est dépliée (par chemin), conservé entre deux rendus. */
+  private daysOpen = new Set<string>();
 
   override onload(): void {
     this.addRibbonIcon("sun", "Journal : aujourd'hui", () => void this.openToday());
@@ -176,8 +178,15 @@ export class JournalModule extends FeatureModule {
       const days = daysOf(period).map((d) => periodOf("day", d));
       const existing = days.map((p) => ({ p, file: this.find(p, index)[0] })).filter((x) => x.file);
       if (existing.length) {
-        const list = bar.createDiv({ cls: "flat-mind-journal-days" });
-        list.createSpan({ cls: "flat-mind-hint", text: `Jours (${existing.length}) : ` });
+        // Repliée par défaut : sur une année, la liste ne repousse pas le contenu de la note.
+        const details = bar.createEl("details", { cls: "flat-mind-journal-days-section" });
+        details.open = this.daysOpen.has(file.path);
+        details.createEl("summary", { cls: "flat-mind-hint", text: `Jours (${existing.length})` });
+        details.addEventListener("toggle", () => {
+          if (details.open) this.daysOpen.add(file.path);
+          else this.daysOpen.delete(file.path);
+        });
+        const list = details.createDiv({ cls: "flat-mind-journal-days" });
         for (const { p } of existing) this.periodLink(list, p, index);
       }
     }

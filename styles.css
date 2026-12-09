@@ -221,3 +221,7 @@ body.is-mobile .flat-mind-prop .clickable-icon { padding: var(--size-4-1); }
   outline-offset: 1px;
   border-radius: var(--radius-s);
 }
+
+/* Jours d'un agrégat du journal, repliés (TASK-43) */
+.flat-mind-journal-days-section > summary { cursor: pointer; width: fit-content; }
+.flat-mind-journal-days-section > .flat-mind-journal-days { margin-top: var(--size-4-1); max-height: 40vh; overflow-y: auto; }
