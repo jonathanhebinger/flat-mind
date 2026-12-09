@@ -1,5 +1,5 @@
 import { activatable } from "../ui/a11y";
-import { ItemView, TFile, WorkspaceLeaf, debounce, setIcon } from "obsidian";
+import { ItemView, Menu, TFile, WorkspaceLeaf, debounce, setIcon } from "obsidian";
 import { parseLink } from "../core/links";
 import { sortByName } from "../core/notes";
 import type { TypesModule } from "./module";
@@ -7,9 +7,13 @@ import { NewTypeModal } from "./ui";
 
 export const TYPES_VIEW = "flat-mind-types";
 
+/** Identifiant réservé aux notes de type système (`File · 0`, `Type · 0`). */
+export const SYSTEM_TYPE_ID = "0";
+
 /**
- * Onglet des types : tous les types du coffre, leur type étendu et leur nombre de fiches.
- * Un type ouvre sa définition ; déplié, il liste ses fiches et propose d'en créer une.
+ * Onglet des types : les types d'usage courant du coffre, leur type étendu et leur nombre de fiches.
+ * Les types système (identifiant `0`) restent dans le registre mais n'ont pas de ligne. Un type
+ * ouvre sa définition ; chaque ligne crée une fiche de ce type ; déplié, il liste ses fiches.
  */
 export class TypesView extends ItemView {
   private expanded = new Set<string>();
@@ -63,11 +67,17 @@ export class TypesView extends ItemView {
     el.empty();
     const { registry, notes } = this.module;
     const model = registry.current;
-    const toolbar = el.createDiv({ cls: "flat-mind-types-toolbar" });
-    toolbar.createEl("button", { text: "Nouveau type" }).addEventListener("click", () => new NewTypeModal(this.app, this.module).open());
-    const types = sortByName(registry.typeFiles(), (f) => this.module.typeLabel(f));
+    const toolbar = el.createDiv({ cls: "nav-header flat-mind-types-toolbar" }).createDiv({ cls: "nav-buttons-container" });
+    const create = activatable(toolbar.createDiv({ cls: "clickable-icon nav-action-button flat-mind-type-create", attr: { "aria-label": "Créer un type" } }), "button");
+    setIcon(create, "plus");
+    create.addEventListener("click", () => new NewTypeModal(this.app, this.module).open());
+    // Types système (identifiant réservé, pas le nom) : sans ligne, toujours résolus ailleurs.
+    const types = sortByName(
+      registry.typeFiles().filter((f) => notes.existingId(f) !== SYSTEM_TYPE_ID),
+      (f) => this.module.typeLabel(f),
+    );
     if (types.length === 0) {
-      el.createDiv({ cls: "pane-empty", text: "Aucun type. Une note de type se reconnaît à `Fields`." });
+      el.createDiv({ cls: "pane-empty", text: "Aucun type. Une note de type se reconnaît à `Fields`. Le bouton + en crée un." });
       return;
     }
     const fiches = this.fichesByType();
@@ -97,6 +107,22 @@ export class TypesView extends ItemView {
         row.createSpan({ cls: "flat-mind-type-extends", text: `étend ${parent}` });
       }
       row.createSpan({ cls: "flat-mind-type-count", text: String(own.length), attr: { "aria-label": `${own.length} fiche(s) de ce type` } });
+      const label = this.module.typeLabel(typeFile);
+      const newFiche = () => this.module.openCreateModal({ type: typeFile });
+      // Un seul raccourci visible, utilisable ligne repliée ; il ne replie ni n'ouvre le type.
+      const add = activatable(row.createDiv({ cls: "clickable-icon flat-mind-type-new", attr: { "aria-label": `Nouvelle fiche « ${label} »` } }), "button");
+      setIcon(add, "file-plus");
+      add.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        newFiche();
+      });
+      row.addEventListener("contextmenu", (evt) => {
+        evt.preventDefault();
+        const menu = new Menu();
+        menu.addItem((i) => i.setTitle("Nouvelle fiche").setIcon("file-plus").onClick(newFiche));
+        menu.addItem((i) => i.setTitle("Ouvrir la définition").setIcon("file-text").onClick(() => void this.module.plugin.openFile(typeFile)));
+        menu.showAtMouseEvent(evt);
+      });
       const errors = resolved?.errors ?? def.errors;
       if (errors.length) {
         item.addClass("has-errors");
@@ -106,8 +132,6 @@ export class TypesView extends ItemView {
       }
       if (!open) continue;
       const body = item.createDiv({ cls: "flat-mind-type-fiches" });
-      const add = body.createEl("button", { cls: "flat-mind-type-new", text: "Nouvelle fiche" });
-      add.addEventListener("click", () => this.module.openCreateModal({ type: typeFile }));
       if (own.length === 0) body.createDiv({ cls: "flat-mind-empty", text: "Aucune fiche." });
       for (const f of own) {
         const link = body.createDiv({ cls: "flat-mind-type-fiche is-link", text: notes.displayName(f), attr: { "data-path": f.path } });

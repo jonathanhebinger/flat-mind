@@ -113,3 +113,50 @@ describe("TASK-21 onglet des types", () => {
     expect(app.workspace.detached).toContain(TYPES_VIEW);
   });
 });
+
+describe("TASK-51 onglet Types allégé", () => {
+  const SYSTEM = {
+    "File · 0.md": note(`id: "0"\nName: File\nFields: []`),
+    "Type · 0.md": note(`id: "0"\nName: Type\nFields:\n  - { Key: type_couleur, Name: Couleur, Type: text }`),
+  };
+
+  it("uniquement des types système : aucune ligne, et l'icône « Créer un type » ouvre la création, au clic comme au clavier", async () => {
+    const { rows, view } = await start(SYSTEM);
+    expect(rows()).toEqual([]);
+    expect(view.contentEl.querySelector(".pane-empty")).toBeTruthy();
+    const create = view.contentEl.querySelector<HTMLElement>('.flat-mind-type-create[aria-label="Créer un type"]')!;
+    expect(view.contentEl.querySelector("button")).toBeNull();
+    create.click();
+    expect((Modal as any).opened.at(-1).titleEl.textContent).toBe("Nouveau type");
+    create.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect((Modal as any).opened).toHaveLength(2);
+  });
+
+  it("type système masqué par son identifiant ; homonyme utilisateur visible ; héritage d'un type système résolu", async () => {
+    const { rows, types } = await start({
+      ...SYSTEM,
+      "File · F1.md": note(`id: F1\nName: File\nFields: []`),
+      "Images · I.md": note(`id: I\nName: Images\nExtends: "[[Type · 0]]"\nFields: []`),
+    });
+    expect(rows()).toEqual(["File |  | 0 | ", "Images | étend Type | 0 | "]);
+    const images = types.registry.current.resolveType("Images · I.md")!;
+    expect(images.errors).toEqual([]);
+    expect(images.fields.map((f) => f.key)).toContain("type_couleur");
+    expect(types.registry.current.defs.has("Type · 0.md")).toBe(true);
+  });
+
+  it("Nouvelle fiche depuis une ligne repliée : modale avec le type présélectionné, sans déplier ni ouvrir la définition", async () => {
+    const { item, app } = await start();
+    const row = item("Sources · 3.md");
+    const shortcuts = row.querySelectorAll(".flat-mind-type-new");
+    expect(shortcuts).toHaveLength(1);
+    const add = shortcuts[0] as HTMLElement;
+    expect(add.getAttribute("aria-label")).toBe("Nouvelle fiche « Sources »");
+    add.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    const m = (Modal as any).opened.at(-1) as Modal;
+    expect(m.titleEl.textContent).toBe("Nouvelle fiche");
+    expect(m.contentEl.querySelector<HTMLSelectElement>("select")!.value).toBe("Sources · 3.md");
+    expect(row.querySelector(".flat-mind-type-fiches")).toBeNull();
+    expect(app.workspace.getActiveFile()).toBeFalsy();
+  });
+});
