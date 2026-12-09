@@ -156,6 +156,21 @@ export class NoteService {
   /** Plus grand identifiant attribué pendant la session (base 10). */
   private lastIssued = 0;
 
+  /** Alias Obsidian de la note (`aliases` ou `alias`), sans le titre affiché. */
+  aliases(file: TFile): string[] {
+    const fm = this.frontmatter(file);
+    const raw = [...toList(fm?.aliases), ...toList(fm?.alias)];
+    const name = this.displayName(file);
+    return [...new Set(raw.filter((a): a is string | number => typeof a === "string" || typeof a === "number").map(String))].filter(
+      (a) => a.trim() && a !== name,
+    );
+  }
+
+  /** Texte de recherche d'une note : titre affiché, nom de fichier et alias. */
+  searchText(file: TFile): string {
+    return [...new Set([this.displayName(file), file.basename, ...this.aliases(file)])].join(" · ");
+  }
+
   /** Identifiant d'une note : `id`, sinon le suffixe de son nom de fichier s'il en a la forme. */
   existingId(file: TFile): string | null {
     const suffix = splitBasename(file.basename).id;

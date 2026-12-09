@@ -202,3 +202,8 @@ body.is-mobile .flat-mind-prop .clickable-icon { padding: var(--size-4-1); }
   .flat-mind-prop { grid-template-columns: 1fr; gap: 2px; }
   .flat-mind-prop-label { padding-top: 0; font-size: var(--font-ui-smaller); }
 }
+
+/* Recherche par alias (TASK-38) */
+.flat-mind-filter { margin: 0 var(--size-4-2) var(--size-4-2); }
+.flat-mind-filter-alias { color: var(--text-faint); font-size: var(--font-ui-smaller); }
+.flat-mind-suggest-aliases { color: var(--text-muted); font-size: var(--font-ui-smaller); }

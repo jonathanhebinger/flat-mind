@@ -2,6 +2,14 @@ import { App, FuzzyMatch, FuzzySuggestModal, Modal, Setting, TFile } from "obsid
 import type { NoteService } from "../core/notes";
 
 /** Choix d'une note par son titre (Name), son nom de fichier ou ses alias. */
+/** Ligne de suggestion : titre, alias et chemin (qui distingue les homonymes). */
+function renderNote(notes: NoteService, file: TFile, el: HTMLElement): void {
+  el.createDiv({ text: notes.displayName(file) });
+  const aliases = notes.aliases(file);
+  if (aliases.length) el.createDiv({ cls: "flat-mind-suggest-aliases", text: `Alias : ${aliases.join(", ")}` });
+  el.createDiv({ cls: "flat-mind-suggest-path", text: file.path });
+}
+
 export class NoteSuggestModal extends FuzzySuggestModal<TFile> {
   constructor(
     app: App,
@@ -18,14 +26,13 @@ export class NoteSuggestModal extends FuzzySuggestModal<TFile> {
     return this.candidates;
   }
 
+  /** Recherche par titre affiché, nom de fichier et alias. */
   getItemText(file: TFile): string {
-    const name = this.notes.displayName(file);
-    return name === file.basename ? name : `${name} (${file.basename})`;
+    return this.notes.searchText(file);
   }
 
   override renderSuggestion(match: FuzzyMatch<TFile>, el: HTMLElement): void {
-    el.createDiv({ text: this.notes.displayName(match.item) });
-    el.createDiv({ cls: "flat-mind-suggest-path", text: match.item.path });
+    renderNote(this.notes, match.item, el);
   }
 
   onChooseItem(file: TFile): void {
@@ -67,8 +74,7 @@ export class NoteOrCreateSuggestModal extends FuzzySuggestModal<TFile | CreateCh
 
   getItemText(item: TFile | CreateChoice): string {
     if (isCreate(item)) return item.create;
-    const name = this.notes.displayName(item);
-    return name === item.basename ? name : `${name} (${item.basename})`;
+    return this.notes.searchText(item);
   }
 
   override getSuggestions(query: string): FuzzyMatch<TFile | CreateChoice>[] {
@@ -86,8 +92,7 @@ export class NoteOrCreateSuggestModal extends FuzzySuggestModal<TFile | CreateCh
       el.createDiv({ cls: "flat-mind-suggest-path", text: "Nouvelle fiche" });
       return;
     }
-    el.createDiv({ text: this.notes.displayName(item) });
-    el.createDiv({ cls: "flat-mind-suggest-path", text: item.path });
+    renderNote(this.notes, item, el);
   }
 
   onChooseItem(item: TFile | CreateChoice): void {

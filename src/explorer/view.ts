@@ -72,6 +72,15 @@ export class ExplorerView extends ItemView {
     });
     hiddenBtn.addClass("flat-mind-show-hidden");
     this.syncHiddenButton(hiddenBtn);
+    // Filtre rapide : liste à plat des notes dont le titre, le nom de fichier ou un alias contient le texte.
+    const search = root.createDiv({ cls: "search-input-container flat-mind-filter" });
+    this.filterEl = search.createEl("input", { type: "search", attr: { placeholder: "Filtrer par titre ou alias…", "aria-label": "Filtrer les notes" } });
+    this.filterEl.addEventListener("input", () => this.setFilter(this.filterEl!.value));
+    this.filterEl.addEventListener("keydown", (evt) => {
+      if (evt.key === "Escape") this.setFilter("");
+    });
+    const clear = search.createDiv({ cls: "search-input-clear-button", attr: { "aria-label": "Effacer le filtre" } });
+    clear.addEventListener("click", () => this.setFilter(""));
     this.treeEl = root.createDiv({ cls: "flat-mind-tree nav-files-container", attr: { role: "tree" } });
     this.treeEl.addEventListener("keydown", (evt) => this.onKeyDown(evt));
     this.registerEvent(this.app.workspace.on("file-open", () => this.markActive()));
@@ -122,10 +131,25 @@ export class ExplorerView extends ItemView {
   }
 
   /** Redessine l'arbre en conservant les branches dépliées, le focus et le défilement. */
+  private filter = "";
+  private filterEl: HTMLInputElement | null = null;
+
+  /** Applique ou efface le filtre ; un filtre vide rend l'arbre. */
+  setFilter(text: string): void {
+    this.filter = text.trim();
+    if (this.filterEl && this.filterEl.value !== text) this.filterEl.value = text;
+    this.render();
+  }
+
   render(): void {
     if (!this.treeEl) return;
     const scroll = this.treeEl.scrollTop;
     this.treeEl.empty();
+    if (this.filter) {
+      this.renderFiltered();
+      this.markActive();
+      return;
+    }
     const h = this.module.hierarchy;
     if (h.roots.length === 0) {
       const root = this.module.notes.root();
@@ -141,6 +165,46 @@ export class ExplorerView extends ItemView {
     this.markActive();
     this.restoreFocus();
     this.treeEl.scrollTop = scroll;
+  }
+
+  /**
+   * Résultats du filtre : chaque note une seule fois (même sous plusieurs parents), avec son chemin.
+   * Les notes masquées n'y figurent que si leur affichage est demandé.
+   */
+  private renderFiltered(): void {
+    const h = this.module.hierarchy;
+    const notes = this.module.notes;
+    const fold = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
+    const query = fold(this.filter);
+    const matches = h.paths
+      .filter((p) => !h.isMasked(p))
+      .map((p) => notes.fileByPath(p))
+      .filter((f): f is TFile => !!f && fold(notes.searchText(f)).includes(query))
+      .sort((a, b) => collator.compare(notes.displayName(a), notes.displayName(b)) || collator.compare(a.path, b.path));
+    if (!matches.length) {
+      this.treeEl.createDiv({ cls: "pane-empty", text: `Aucune note ne correspond à « ${this.filter} ».` });
+      return;
+    }
+    for (const file of matches) {
+      const title = notes.displayName(file);
+      const relative = notes.relativePath(file.path);
+      const self = this.treeEl.createDiv({ cls: "tree-item nav-file" }).createDiv({
+        cls: "tree-item-self nav-file-title is-clickable flat-mind-row flat-mind-filter-row",
+        attr: { "data-path": file.path, "data-key": `filter:${file.path}`, role: "treeitem", tabindex: "-1", "aria-label": `${title} — ${relative}` },
+      });
+      if (h.hidden.has(file.path)) self.addClass("is-hidden");
+      const inner = self.createDiv({ cls: "tree-item-inner nav-file-title-content" });
+      inner.createSpan({ cls: "tree-item-inner-text", text: title });
+      inner.createSpan({ cls: "tree-item-inner-subtext flat-mind-subtext", text: ` ${relative}` });
+      const aliases = notes.aliases(file).filter((a) => fold(a).includes(query) && !fold(title).includes(query));
+      if (aliases.length) inner.createSpan({ cls: "flat-mind-filter-alias", text: ` (${aliases.join(", ")})` });
+      const flair = self.createDiv({ cls: "tree-item-flair-outer" });
+      const parentCount = h.parentsOf(file.path).length;
+      if (parentCount > 1) flair.createSpan({ cls: "tree-item-flair flat-mind-badge", text: `×${parentCount}`, attr: { "aria-label": `${parentCount} parents` } });
+      this.menuButton(flair, `Actions de ${title}`, (evt) => this.openMenu(evt, file, []));
+      self.addEventListener("click", (evt) => void this.module.plugin.openFile(file, evt.ctrlKey || evt.metaKey));
+      self.addEventListener("contextmenu", (evt) => this.openMenu(evt, file, []));
+    }
   }
 
   private renderGroupContent(group: FolderGroup, parentEl: HTMLElement): void {
