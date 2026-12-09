@@ -45,9 +45,10 @@ export class IdentityModule extends FeatureModule {
 
   /** Applique un nouveau `Name` : renommage du fichier, alias, texte des liens de frontmatter. */
   async applyName(file: TFile, oldTitle: string, newName: string): Promise<void> {
-    let id = this.notes.noteId(file);
-    const assignId = !id;
-    if (!id) id = this.notes.nextId();
+    // Une note garde son identifiant : `id`, sinon le suffixe déjà présent dans son nom de fichier.
+    const existing = this.notes.existingId(file);
+    const assignId = this.notes.noteId(file) === null;
+    const id = existing ?? this.notes.nextId();
     const plan = planRename(newName, id, file.basename);
     if (plan.kind === "invalid") {
       new Notice(`Renommage impossible : ${plan.reason}`);

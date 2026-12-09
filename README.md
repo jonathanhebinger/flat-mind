@@ -23,7 +23,7 @@ Une fiche est une note Markdown du dossier Flat Mind. Son frontmatter porte :
 
 | Clé | Contenu |
 | --- | --- |
-| `id` | Identifiant stable en base 36 majuscule, par exemple `55`. Le plugin l'attribue à la création, unique et supérieur aux identifiants existants. Il ne change plus ensuite. |
+| `id` | Identifiant stable en base 36 majuscule, par exemple `55`. Le plugin l'attribue à la création, supérieur aux identifiants existants et à ceux déjà attribués pendant la session : deux créations simultanées (fiche, journal, renommage) reçoivent deux valeurs distinctes, et une valeur réservée par une création échouée n'est pas redonnée. Il ne change plus ensuite. Au renommage, une note sans `id` reprend le suffixe de son nom de fichier s'il existe. `0` reste réservé aux fichiers système. |
 | `Name` | Titre affiché. Le fichier s'appelle `<Name> · <id>.md`. Modifier `Name` renomme le fichier en gardant `id` et le suffixe. Obsidian met à jour les liens vers la note si le réglage *Fichiers et liens › Mettre à jour automatiquement les liens internes* est actif ; le plugin met en plus à jour le titre affiché des liens de frontmatter `[[…\|ancien titre]]`. Les liens du corps gardent leur texte. Un `Name` vide, contenant `\ / : * ? " < > \| # ^ [ ]` ou déjà pris par un autre fichier est refusé : un message s'affiche et l'ancien `Name` est rétabli. |
 | `aliases` | Le titre courant, maintenu par le plugin pour la recherche et les liens écrits à la main. |
 | `Type` | Lien vers la note de type, par exemple `"[[Citation · 52\|Citation]]"`. Absent : note sans type, que l'explorateur affiche comme les autres. |

@@ -128,9 +128,15 @@ export class NoteService {
     return formatWikilink(linktext, this.displayName(target));
   }
 
-  /** Identifiant suivant : base 36 en majuscules, supérieur à tous les `id` et suffixes existants. */
+  /**
+   * Identifiant suivant : base 36 en majuscules, supérieur à tous les `id` et suffixes existants
+   * et à tous ceux déjà attribués pendant la session. Un identifiant attribué n'est jamais redonné,
+   * même si sa note n'est pas encore écrite (création en attente d'un template) ou si l'écriture a
+   * échoué : deux créations simultanées reçoivent toujours deux valeurs distinctes. Appel
+   * synchrone, réservé avant toute attente. `0` reste réservé aux fichiers système.
+   */
   nextId(): string {
-    let max = 0;
+    let max = this.lastIssued;
     const consider = (raw: string | null | undefined) => {
       if (!raw) return;
       const v = String(raw).trim().toUpperCase();
@@ -143,7 +149,17 @@ export class NoteService {
       if (id !== null && id !== undefined) consider(String(id));
       consider(splitBasename(file.basename).id);
     }
-    return (max + 1).toString(36).toUpperCase();
+    this.lastIssued = max + 1;
+    return this.lastIssued.toString(36).toUpperCase();
+  }
+
+  /** Plus grand identifiant attribué pendant la session (base 10). */
+  private lastIssued = 0;
+
+  /** Identifiant d'une note : `id`, sinon le suffixe de son nom de fichier s'il en a la forme. */
+  existingId(file: TFile): string | null {
+    const suffix = splitBasename(file.basename).id;
+    return this.noteId(file) ?? (suffix && /^[0-9A-Z]+$/i.test(suffix) ? suffix : null);
   }
 
   /** Vrai si le fichier est une fiche gérée (identité, type ou période de journal). */
