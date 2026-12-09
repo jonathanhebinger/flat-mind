@@ -207,3 +207,7 @@ body.is-mobile .flat-mind-prop .clickable-icon { padding: var(--size-4-1); }
 .flat-mind-filter { margin: 0 var(--size-4-2) var(--size-4-2); }
 .flat-mind-filter-alias { color: var(--text-faint); font-size: var(--font-ui-smaller); }
 .flat-mind-suggest-aliases { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+
+/* Template introuvable à la création (TASK-40) */
+.flat-mind-create-warning:empty { display: none; }
+.flat-mind-create-warning { color: var(--text-warning); padding-bottom: var(--size-4-2); }

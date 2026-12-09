@@ -1,4 +1,4 @@
-import { App, TFile, getFrontMatterInfo, normalizePath, parseYaml, stringifyYaml } from "obsidian";
+import { App, Notice, TFile, getFrontMatterInfo, normalizePath, parseYaml, stringifyYaml } from "obsidian";
 import { composeBasename } from "../core/links";
 import { formatDate, formatDay, formatTimestamp, today } from "../core/dates";
 import type { NoteService } from "../core/notes";
@@ -100,6 +100,21 @@ export class NoteCreator {
     return pickTypeRule(parentRules, folderRule);
   }
 
+  /**
+   * Template effectif du type introuvable (déclaré par le type ou hérité) : message qui nomme la
+   * référence et le type qui la déclare. Null sans template ou avec un template valide.
+   */
+  templateProblem(typePath: string | null, done = false): string | null {
+    if (!typePath) return null;
+    const resolved = this.registry.current.resolveType(typePath);
+    const owner = resolved?.templateOwner;
+    if (!resolved || !owner) return null;
+    if (this.notes.resolve(resolved.templateRaw, owner.path)) return null;
+    const raw = typeof resolved.templateRaw === "string" ? resolved.templateRaw : JSON.stringify(resolved.templateRaw);
+    const by = owner.path === typePath ? `le type « ${owner.name} »` : `le type parent « ${owner.name} » (hérité)`;
+    return `Template introuvable « ${raw} », déclaré par ${by} : la fiche ${done ? "a été créée" : "sera créée"} avec ses champs, sans le contenu du template.`;
+  }
+
   async create(options: CreateNoteOptions): Promise<TFile> {
     const name = options.name.trim();
     const id = this.notes.nextId();
@@ -130,7 +145,10 @@ export class NoteCreator {
         }
       }
     }
-    return this.app.vault.create(path, composeNote(fm, body));
+    const file = await this.app.vault.create(path, composeNote(fm, body));
+    const problem = this.templateProblem(options.type?.path ?? null, true);
+    if (problem) new Notice(problem, 10000);
+    return file;
   }
 }
 

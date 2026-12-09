@@ -27,6 +27,7 @@ export class CreateNoteModal extends Modal {
   private typeTouched = false;
   private parents: TFile[];
   private reasonEl!: HTMLElement;
+  private warningEl!: HTMLElement;
   private typeSelect!: HTMLSelectElement;
   private parentsEl!: HTMLElement;
 
@@ -68,9 +69,11 @@ export class CreateNoteModal extends Modal {
         this.typePath = v || null;
         this.typeTouched = true;
         this.reasonEl.setText(this.typePath ? "choisi manuellement" : "");
+        this.refreshWarning();
       });
     });
     this.reasonEl = contentEl.createDiv({ cls: "setting-item-description flat-mind-reason" });
+    this.warningEl = contentEl.createDiv({ cls: "setting-item-description flat-mind-create-warning mod-warning" });
     if (this.typeTouched) {
       this.typeSelect.value = this.typePath ?? "";
       this.reasonEl.setText(this.allowed ? "type cible de la relation" : "choisi depuis l'onglet des types");
@@ -92,6 +95,12 @@ export class CreateNoteModal extends Modal {
     this.parentsEl = contentEl.createDiv({ cls: "flat-mind-chips" });
     new Setting(contentEl).addButton((b) => b.setButtonText("Créer").setCta().onClick(() => void this.submit()));
     this.refreshParents();
+    this.refreshWarning();
+  }
+
+  /** Avertit, avant la création, d'un template de type introuvable. */
+  private refreshWarning(): void {
+    this.warningEl.setText(this.module.creator.templateProblem(this.typePath) ?? "");
   }
 
   private refreshParents(): void {
@@ -109,6 +118,7 @@ export class CreateNoteModal extends Modal {
       this.typePath = suggestion.typePath;
       this.typeSelect.value = suggestion.typePath ?? "";
       this.reasonEl.setText(suggestion.reason ?? "");
+      this.refreshWarning();
     }
   }
 
