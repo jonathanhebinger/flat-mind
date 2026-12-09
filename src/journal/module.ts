@@ -1,3 +1,4 @@
+import { resolveJournalParent } from "./settings";
 import { activatable } from "../ui/a11y";
 import { Notice, TFile, normalizePath, setIcon } from "obsidian";
 import { formatDate, formatDay, today } from "../core/dates";
@@ -122,9 +123,9 @@ export class JournalModule extends FeatureModule {
     return promise;
   }
 
+  /** Note parente configurée dans les réglages (aucune devinée d'après le nom du dossier). */
   private journalParent(): TFile | null {
-    const folderName = this.plugin.settings.journal.folder.split("/").pop() ?? "";
-    return this.notes.markdownFiles().find((f) => this.notes.displayName(f) === folderName) ?? null;
+    return resolveJournalParent(this.notes, this.plugin.settings.journal.parent);
   }
 
   private async create(period: Period): Promise<TFile> {

@@ -17,6 +17,7 @@ const SETTINGS = {
   modules: { explorer: false, identity: false, types: false, presentation: false, timestamps: false, journal: true },
   journal: {
     folder: "☀️ Journal",
+    parent: { id: "A", path: `${F}/Journal · A.md` },
     templates: { day: "Système/Templates/Jour", week: "Système/Templates/Semaine", month: "Système/Templates/Mois", year: "Système/Templates/Année" },
   },
 };

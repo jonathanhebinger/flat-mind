@@ -1,5 +1,6 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import type FlatMindPlugin from "./main";
+import { renderJournalSettings } from "./journal/settings";
 import { renderRootFolderSetting } from "./root-folder";
 import { MODULES } from "./settings";
 
@@ -93,30 +94,6 @@ export class FlatMindSettingTab extends PluginSettingTab {
       }),
     );
 
-    new Setting(containerEl).setName("Journal").setHeading();
-    new Setting(containerEl)
-      .setName("Dossier du journal")
-      .setDesc("Relatif au dossier Flat Mind. Toutes les notes de période sont créées directement dans ce dossier.")
-      .addText((t) =>
-        t.setValue(s.journal.folder).onChange(async (v) => {
-          s.journal.folder = v.trim() || "☀️ Journal";
-          await this.plugin.saveSettings();
-        }),
-      );
-    const labels = { day: "Template du jour", week: "Template de la semaine", month: "Template du mois", year: "Template de l'année" } as const;
-    for (const kind of ["day", "week", "month", "year"] as const) {
-      new Setting(containerEl)
-        .setName(labels[kind])
-        .setDesc("Chemin de la note template, relatif au dossier Flat Mind (vide : note vide).")
-        .addText((t) =>
-          t
-            .setPlaceholder("Système/Templates/Journal quotidien")
-            .setValue(s.journal.templates[kind])
-            .onChange(async (v) => {
-              s.journal.templates[kind] = v.trim();
-              await this.plugin.saveSettings();
-            }),
-        );
-    }
+    renderJournalSettings(containerEl, this.plugin, () => this.display());
   }
 }

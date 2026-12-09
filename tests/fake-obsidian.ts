@@ -152,6 +152,15 @@ export class Vault extends Events {
   getMarkdownFiles(): TFile[] {
     return [...this.files.values()].map((e) => e.file).filter((f) => f.extension === "md");
   }
+  /** Fichiers et dossiers (créés ou impliqués par un chemin de fichier). */
+  getAllLoadedFiles(): TAbstractFile[] {
+    const folders = new Set(this.folders);
+    for (const p of this.files.keys()) {
+      const parts = p.split("/");
+      for (let i = 1; i < parts.length; i++) folders.add(parts.slice(0, i).join("/"));
+    }
+    return [...[...folders].map((p) => this.getAbstractFileByPath(p)!).filter(Boolean), ...[...this.files.values()].map((e) => e.file)];
+  }
   getAbstractFileByPath(path: string): TAbstractFile | null {
     const e = this.files.get(path);
     if (e) return e.file;

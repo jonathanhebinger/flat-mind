@@ -18,6 +18,8 @@ export interface FlatMindSettings {
   };
   journal: {
     folder: string;
+    /** Note parente des notes de période (null : aucune). */
+    parent: { id: string; path: string } | null;
     templates: { day: string; week: string; month: string; year: string };
   };
   /** Dossier des templates : jamais horodaté ni renommé. */
@@ -72,6 +74,7 @@ export const DEFAULT_SETTINGS: FlatMindSettings = {
   types: { newNoteFolder: "", folderRules: [] },
   journal: {
     folder: "☀️ Journal",
+    parent: null,
     templates: { day: "", week: "", month: "", year: "" },
   },
   templatesFolder: "Système/Templates",
@@ -90,6 +93,7 @@ export function mergeSettings(saved: Partial<FlatMindSettings> | null | undefine
     journal: {
       ...DEFAULT_SETTINGS.journal,
       ...(s.journal ?? {}),
+      parent: s.journal?.parent && (s.journal.parent.id || s.journal.parent.path) ? { id: s.journal.parent.id ?? "", path: s.journal.parent.path ?? "" } : null,
       templates: { ...DEFAULT_SETTINGS.journal.templates, ...(s.journal?.templates ?? {}) },
     },
     templatesFolder: s.templatesFolder ?? DEFAULT_SETTINGS.templatesFolder,
