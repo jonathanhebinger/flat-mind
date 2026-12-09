@@ -424,6 +424,9 @@ export class Plugin extends Component {
   }
 }
 
+export const apiVersion = "1.7.7";
+export const Platform = { isMobile: false, isDesktopApp: true, isAndroidApp: false, isIosApp: false, isPhone: false, isTablet: false };
+
 export function debounce<T extends unknown[]>(cb: (...args: T) => unknown) {
   const fn = (...args: T) => {
     cb(...args);

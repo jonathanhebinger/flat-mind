@@ -1,6 +1,7 @@
 import { Notice, Plugin, TFile } from "obsidian";
 import { buildLabel } from "./build-info";
 import { DecorationService } from "./core/decorations";
+import { registerPerfCommands } from "./core/perf-commands";
 import type { FeatureModule, ModuleId } from "./core/module";
 import { NoteService } from "./core/notes";
 import { ReferenceService } from "./core/references";
@@ -58,6 +59,7 @@ export default class FlatMindPlugin extends Plugin {
       name: "Relancer le nettoyage des liens vers les notes supprimées",
       callback: () => void this.references.retry(),
     });
+    registerPerfCommands(this);
     this.addSettingTab(new FlatMindSettingTab(this.app, this));
     console.info(`Flat Mind ${buildLabel()}`);
     this.app.workspace.onLayoutReady(() => {

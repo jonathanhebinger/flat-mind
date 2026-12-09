@@ -1,5 +1,6 @@
 import { TFile } from "obsidian";
 import type { NoteService } from "../core/notes";
+import { perf } from "../core/perf";
 import { ResolvedType, TypeModel, noteTypeOf } from "./model";
 
 /** Accès au modèle des types construit depuis le coffre courant. */
@@ -13,18 +14,20 @@ export class TypeRegistry {
   }
 
   get current(): TypeModel {
-    if (!this.model) {
-      const inputs = this.notes.markdownFiles().map((f) => ({ path: f.path, frontmatter: this.notes.frontmatter(f) }));
-      this.model = new TypeModel(
-        inputs,
-        (value, source) => this.notes.resolve(value, source)?.path ?? null,
-        (path) => {
-          const f = this.notes.fileByPath(path);
-          return f ? this.notes.displayName(f) : path;
-        },
-      );
-    }
-    return this.model;
+    if (!this.model) perf.time("Types : reconstruction du registre (calcul)", () => this.build());
+    return this.model!;
+  }
+
+  private build(): void {
+    const inputs = this.notes.markdownFiles().map((f) => ({ path: f.path, frontmatter: this.notes.frontmatter(f) }));
+    this.model = new TypeModel(
+      inputs,
+      (value, source) => this.notes.resolve(value, source)?.path ?? null,
+      (path) => {
+        const f = this.notes.fileByPath(path);
+        return f ? this.notes.displayName(f) : path;
+      },
+    );
   }
 
   /** Type de la note (résolu) et éventuelle valeur de Type introuvable. */

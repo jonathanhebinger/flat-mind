@@ -225,3 +225,6 @@ body.is-mobile .flat-mind-prop .clickable-icon { padding: var(--size-4-1); }
 /* Jours d'un agrégat du journal, repliés (TASK-43) */
 .flat-mind-journal-days-section > summary { cursor: pointer; width: fit-content; }
 .flat-mind-journal-days-section > .flat-mind-journal-days { margin-top: var(--size-4-1); max-height: 40vh; overflow-y: auto; }
+
+/* Rapport de mesures (TASK-47) */
+.flat-mind-perf-report { width: 100%; font-family: var(--font-monospace); font-size: var(--font-smaller); }

@@ -1,3 +1,4 @@
+import { perf } from "../core/perf";
 import { Notice, TFile, debounce } from "obsidian";
 import { FeatureModule } from "../core/module";
 import { chooseNote } from "../ui/suggest";
@@ -50,7 +51,7 @@ export class ExplorerModule extends FeatureModule {
 
   /** Reconstruit le graphe ; l'arbre n'est redessiné que si la structure ou un titre a changé. */
   rebuild(force = false): void {
-    const h = this.parents.build({ showHidden: this.showHidden });
+    const h = perf.time("Arbre : reconstruction du graphe (calcul)", () => this.parents.build({ showHidden: this.showHidden }));
     const signature = h.signature((p) => {
       const f = this.notes.fileByPath(p);
       return f ? this.notes.displayName(f) : p;

@@ -1,3 +1,4 @@
+import { perf } from "../core/perf";
 import { Notice, TFile } from "obsidian";
 import { dayOf } from "../core/dates";
 import { parseLink, toList } from "../core/links";
@@ -49,6 +50,7 @@ export class PropertyCells {
   }
 
   async set(key: string, value: unknown): Promise<boolean> {
+    perf.begin("Édition : jusqu'aux bandeaux à jour (affiché)");
     try {
       await this.app.fileManager.processFrontMatter(this.file, (fm: Record<string, unknown>) => {
         fm[key] = value === "" ? null : value;
@@ -162,6 +164,7 @@ export class PropertyCells {
     }
     if (e.inverse) chips.createSpan({ cls: "flat-mind-hint", text: "⇄" });
     const add = iconButton(cell, "plus", "Ajouter une cible", async () => {
+      perf.untilPaint("Sélecteur de relation : ouverture (affiché)");
       const existing = new Set(sync.values(file, e).map((v) => v.file?.path));
       const candidates = this.module.types.registry.compatibleNotes(e.targetPath).filter((f) => f !== file && !existing.has(f.path));
       const root = cell.closest<HTMLElement>(".view-content, .flat-mind-decorations") ?? cell;

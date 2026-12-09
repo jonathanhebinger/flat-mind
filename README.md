@@ -342,6 +342,16 @@ Le même ensemble de trois fichiers sert partout : `main.js`, `manifest.json`, `
 
 Mise à jour : remplacer les trois fichiers, puis désactiver et réactiver Flat Mind dans **Modules complémentaires**, ou redémarrer Obsidian (le forcer à quitter sur mobile). `data.json`, qui contient les réglages, reste en place. Vérifier ensuite dans **Paramètres → Flat Mind → Build** que la révision affichée est celle de `BUILD.json`, et la noter dans le compte rendu d'essai.
 
+### Mesurer la réactivité sur un appareil
+
+Sur le build de recette, dans le coffre à mesurer :
+
+1. Lancer la commande *Flat Mind : Mesures de réactivité : démarrer ou arrêter*.
+2. Faire les parcours mesurés, plusieurs fois chacun : ouvrir l'explorateur, déplier quelques notes, ouvrir un sélecteur de relation (**+** d'une relation) et y chercher un titre ou un alias, modifier une valeur dans un bandeau ou le panneau.
+3. Lancer *Mesures de réactivité : afficher le rapport*, puis **Copier**. Le rapport donne le build, l'appareil, la version d'Obsidian, le nombre de fiches et de types, puis, pour chaque mesure, le nombre de passages, la médiane et le maximum en millisecondes.
+
+Les mesures « calcul » couvrent le temps du code Flat Mind. Les mesures « affiché » vont jusqu'à l'image suivante, mise en page comprise : c'est le délai visible. Les mesures restent en mémoire pour la session ; rien n'est écrit dans le coffre ni dans les réglages.
+
 ### Vérifier le chargement dans un coffre de test
 
 1. Lancer `npm run deploy` (ou copier `main.js`, `manifest.json` et `styles.css` dans `<coffre>/.obsidian/plugins/flat-mind/`).

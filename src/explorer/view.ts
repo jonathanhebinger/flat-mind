@@ -1,3 +1,4 @@
+import { perf } from "../core/perf";
 import { ItemView, Menu, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import type { ExplorerModule } from "./module";
 import { setHiddenInTree } from "./parents";
@@ -58,6 +59,7 @@ export class ExplorerView extends ItemView {
   }
 
   override async onOpen(): Promise<void> {
+    perf.untilPaint("Arbre : ouverture de la vue (affiché)");
     const root = this.contentEl;
     root.empty();
     root.addClass("flat-mind-explorer");
@@ -151,6 +153,10 @@ export class ExplorerView extends ItemView {
   }
 
   render(): void {
+    perf.time("Arbre : rendu (calcul)", () => this.renderNow());
+  }
+
+  private renderNow(): void {
     if (!this.treeEl) return;
     const scroll = this.treeEl.scrollTop;
     this.treeEl.empty();
@@ -371,8 +377,10 @@ export class ExplorerView extends ItemView {
   }
 
   private toggle(key: string): void {
-    if (this.expanded.has(key)) this.expanded.delete(key);
-    else this.expanded.add(key);
+    const opening = !this.expanded.has(key);
+    if (opening) this.expanded.add(key);
+    else this.expanded.delete(key);
+    perf.untilPaint(opening ? "Arbre : dépliage (affiché)" : "Arbre : repli (affiché)");
     this.render();
   }
 

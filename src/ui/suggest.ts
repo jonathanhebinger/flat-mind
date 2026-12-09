@@ -1,5 +1,6 @@
 import { App, FuzzyMatch, FuzzySuggestModal, Modal, Setting, TFile } from "obsidian";
 import type { NoteService } from "../core/notes";
+import { perf } from "../core/perf";
 
 /** Choix d'une note par son titre (Name), son nom de fichier ou ses alias. */
 /** Ligne de suggestion : titre, alias et chemin (qui distingue les homonymes). */
@@ -29,6 +30,10 @@ export class NoteSuggestModal extends FuzzySuggestModal<TFile> {
   /** Recherche par titre affiché, nom de fichier et alias. */
   getItemText(file: TFile): string {
     return this.notes.searchText(file);
+  }
+
+  override getSuggestions(query: string): FuzzyMatch<TFile>[] {
+    return perf.time("Sélecteur : recherche (calcul)", () => super.getSuggestions(query));
   }
 
   override renderSuggestion(match: FuzzyMatch<TFile>, el: HTMLElement): void {
@@ -78,7 +83,7 @@ export class NoteOrCreateSuggestModal extends FuzzySuggestModal<TFile | CreateCh
   }
 
   override getSuggestions(query: string): FuzzyMatch<TFile | CreateChoice>[] {
-    const results = super.getSuggestions(query);
+    const results = perf.time("Sélecteur : recherche (calcul)", () => super.getSuggestions(query));
     const text = query.trim();
     if (text) results.push({ item: { create: text }, match: { score: 0, matches: [] } });
     return results;

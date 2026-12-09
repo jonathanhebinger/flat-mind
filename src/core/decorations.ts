@@ -1,3 +1,4 @@
+import { perf } from "./perf";
 import { Component, MarkdownView, TFile, debounce } from "obsidian";
 import type FlatMindPlugin from "../main";
 
@@ -72,9 +73,12 @@ export class DecorationService extends Component {
 
   refreshAll(): void {
     this.deferred = false;
-    this.plugin.app.workspace.iterateAllLeaves((leaf) => {
-      if (leaf.view instanceof MarkdownView) this.decorate(leaf.view);
-    });
+    perf.time("Bandeaux : rafraîchissement de tous les volets (calcul)", () =>
+      this.plugin.app.workspace.iterateAllLeaves((leaf) => {
+        if (leaf.view instanceof MarkdownView) this.decorate(leaf.view);
+      }),
+    );
+    perf.end("Édition : jusqu'aux bandeaux à jour (affiché)");
   }
 
   private decorate(view: MarkdownView): void {
