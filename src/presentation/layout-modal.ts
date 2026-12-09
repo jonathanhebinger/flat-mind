@@ -1,4 +1,5 @@
-import { App, Modal, Notice, Setting, TFile, setIcon } from "obsidian";
+import { App, Menu, Modal, Notice, Setting, TFile, setIcon } from "obsidian";
+import { activatable } from "../ui/a11y";
 import { LayoutFormat, ResolvedType, layoutToYaml } from "../types/model";
 import { LayoutEntry, Zone, layoutEntries, zoneEntries } from "./layout-view";
 
@@ -22,6 +23,8 @@ export class LayoutModal extends Modal {
   private zones: Record<Zone, Placed[]>;
   private dragged: { zone: Zone; index: number } | null = null;
   private zonesEl!: HTMLElement;
+  /** Après un déplacement : élément à remettre sous le focus, et sur quel contrôle. */
+  private focusAfter: { key: string; control: "label" | "up" | "down" } | null = null;
 
   constructor(
     app: App,
@@ -51,7 +54,7 @@ export class LayoutModal extends Modal {
     }
     this.contentEl.createEl("p", {
       cls: "setting-item-description",
-      text: "Glisser les éléments pour les ordonner ou les changer de zone. Les éléments masqués restent dans le panneau latéral.",
+      text: "Glisser les éléments pour les ordonner ou les changer de zone. Sans glisser : le nom d'un élément (clic, toucher, Entrée) ou le clic droit ouvre ses actions. Les éléments masqués restent dans le panneau latéral.",
     });
     this.zonesEl = this.contentEl.createDiv({ cls: "flat-mind-layout-zones" });
     new Setting(this.contentEl)
@@ -82,6 +85,7 @@ export class LayoutModal extends Modal {
       const list = box.createDiv({ cls: "flat-mind-layout-list" });
       this.zones[zone].forEach((placed, index) => this.renderItem(list, zone, placed, index));
       if (this.zones[zone].length === 0) list.createDiv({ cls: "flat-mind-empty flat-mind-layout-drop", text: "Déposer ici" });
+      box.setAttribute("aria-label", label);
       // Dépôt dans la zone, hors d'un élément : en fin de zone.
       box.addEventListener("dragover", (e) => {
         if (!this.dragged) return;
@@ -96,13 +100,64 @@ export class LayoutModal extends Modal {
         this.move(this.dragged, zone, this.zones[zone].length);
       });
     }
+    this.restoreFocus();
+  }
+
+  /** Le focus suit l'élément déplacé, dans sa nouvelle zone ou à sa nouvelle place. */
+  private restoreFocus(): void {
+    const target = this.focusAfter;
+    this.focusAfter = null;
+    if (!target) return;
+    const row = [...this.zonesEl.querySelectorAll<HTMLElement>(".flat-mind-layout-row")].find((r) => r.dataset.key === target.key);
+    if (!row) return;
+    const step = target.control === "label" ? null : row.querySelector<HTMLButtonElement>(`.flat-mind-layout-${target.control}`);
+    (step && !step.disabled ? step : row.querySelector<HTMLElement>(".flat-mind-layout-label"))?.focus();
+  }
+
+  /** Actions d'un élément : changer de zone (les deux autres), monter, descendre. */
+  private openActions(zone: Zone, index: number, at: { x: number; y: number } | MouseEvent): void {
+    const key = this.zones[zone][index].entry.key;
+    const menu = new Menu();
+    for (const z of ZONES) {
+      if (z.zone === zone) continue;
+      menu.addItem((i) =>
+        i
+          .setTitle(`Déplacer vers ${z.label}`)
+          .setIcon(z.zone === "hidden" ? "eye-off" : z.zone === "header" ? "panel-top" : "panel-bottom")
+          .onClick(() => this.move({ zone, index }, z.zone, this.zones[z.zone].length, { key, control: "label" })),
+      );
+    }
+    menu.addSeparator();
+    const count = this.zones[zone].length;
+    menu.addItem((i) =>
+      i.setTitle("Monter").setIcon("arrow-up").setDisabled(index === 0).onClick(() => this.move({ zone, index }, zone, index - 1, { key, control: "label" })),
+    );
+    menu.addItem((i) =>
+      i
+        .setTitle("Descendre")
+        .setIcon("arrow-down")
+        .setDisabled(index >= count - 1)
+        .onClick(() => this.move({ zone, index }, zone, index + 1, { key, control: "label" })),
+    );
+    if (at instanceof MouseEvent) menu.showAtMouseEvent(at);
+    else menu.showAtPosition(at);
   }
 
   private renderItem(list: HTMLElement, zone: Zone, placed: Placed, index: number): void {
     const { entry } = placed;
     const row = list.createDiv({ cls: "flat-mind-layout-row", attr: { draggable: "true", "data-key": entry.key } });
     setIcon(row.createSpan({ cls: "flat-mind-drag-handle" }), "grip-vertical");
-    row.createSpan({ cls: "flat-mind-layout-label", text: entry.label });
+    // Le nom ouvre les actions de l'élément (clic, toucher, Entrée, Espace) ; la zone est donnée par la colonne.
+    const zoneLabel = ZONES.find((z) => z.zone === zone)!.label;
+    const name = activatable(row.createSpan({ cls: "flat-mind-layout-label", text: entry.label, attr: { "aria-label": `${entry.label} (${zoneLabel}) : actions`, "aria-haspopup": "menu" } }), "button");
+    name.addEventListener("click", () => {
+      const r = name.getBoundingClientRect();
+      this.openActions(zone, index, { x: r.left, y: r.bottom });
+    });
+    row.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      this.openActions(zone, index, e);
+    });
     if (entry.computed) row.createSpan({ cls: "flat-mind-hint", text: "lecture seule" });
     if (entry.multi && zone !== "hidden") {
       const toggle = row.createEl("button", {
@@ -115,23 +170,16 @@ export class LayoutModal extends Modal {
         this.render();
       });
     }
-    // Sans glisser-déposer (écran tactile) : monter, descendre, et choisir la zone dans un menu.
+    // Sans glisser-déposer (clavier, écran tactile) : monter et descendre dans la zone.
     const count = this.zones[zone].length;
-    const step = (cls: string, icon: string, label: string, to: number) => {
-      const btn = row.createEl("button", { cls: `clickable-icon ${cls}`, attr: { "aria-label": label } });
+    const step = (control: "up" | "down", icon: string, label: string, to: number) => {
+      const btn = row.createEl("button", { cls: `clickable-icon flat-mind-layout-${control}`, attr: { "aria-label": `${label} ${entry.label}` } });
       setIcon(btn, icon);
       if (to < 0 || to >= count) btn.disabled = true;
-      else btn.addEventListener("click", () => this.move({ zone, index }, zone, to));
+      else btn.addEventListener("click", () => this.move({ zone, index }, zone, to, { key: entry.key, control }));
     };
-    step("flat-mind-layout-up", "arrow-up", "Monter", index - 1);
-    step("flat-mind-layout-down", "arrow-down", "Descendre", index + 1);
-    const select = row.createEl("select", { cls: "dropdown flat-mind-layout-move", attr: { "aria-label": "Zone" } });
-    for (const z of ZONES) {
-      const o = select.createEl("option", { text: z.label });
-      o.value = z.zone;
-    }
-    select.value = zone;
-    select.addEventListener("change", () => this.move({ zone, index }, select.value as Zone, this.zones[select.value as Zone].length));
+    step("up", "arrow-up", "Monter", index - 1);
+    step("down", "arrow-down", "Descendre", index + 1);
     row.addEventListener("dragstart", (e) => {
       this.dragged = { zone, index };
       e.dataTransfer?.setData("text/plain", entry.key);
@@ -160,9 +208,10 @@ export class LayoutModal extends Modal {
    * Place l'élément `from` dans `zone` à la place `index`. Dans une même zone, vers le bas il
    * passe après la cible, vers le haut avant ; d'une autre zone, avant la cible.
    */
-  private move(from: { zone: Zone; index: number }, zone: Zone, index: number): void {
+  private move(from: { zone: Zone; index: number }, zone: Zone, index: number, focus?: { key: string; control: "label" | "up" | "down" }): void {
     this.dragged = null;
     if (from.zone === zone && from.index === index) return;
+    this.focusAfter = focus ?? null;
     const [item] = this.zones[from.zone].splice(from.index, 1);
     if (!item) return;
     const target = this.zones[zone];

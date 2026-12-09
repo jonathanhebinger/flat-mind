@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { MarkdownView, Modal } from "obsidian";
+import { MarkdownView, Menu, Modal } from "obsidian";
 import { parse } from "yaml";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 // @ts-expect-error script Node sans déclarations de types
@@ -183,10 +183,9 @@ describe("TASK-10 disposition complète des fiches", () => {
     expect(keys("hidden")).toEqual(["Type", "Modifié le"]);
     drag("sources_auteurs", zoneEl("footer"));
     expect(keys("footer")).toEqual(["Enfants", "Créé le", "sources_auteurs"]);
-    // Sans glisser-déposer : le menu de zone.
-    const select = row("Type").querySelector<HTMLSelectElement>(".flat-mind-layout-move")!;
-    select.value = "footer";
-    select.dispatchEvent(new Event("change"));
+    // Sans glisser-déposer : le menu d'actions de l'élément (TASK-53).
+    row("Type").querySelector<HTMLElement>(".flat-mind-layout-label")!.click();
+    (Menu as any).last.items.find((i: any) => i.title === "Déplacer vers Pied de note").handler();
     expect(keys("footer")).toEqual(["Enfants", "Créé le", "sources_auteurs", "Type"]);
     // Format : seulement pour les éléments à plusieurs valeurs hors de Masqué.
     expect(row("sources_nature").querySelector(".flat-mind-layout-format")).toBeNull();

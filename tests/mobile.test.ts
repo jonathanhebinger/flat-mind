@@ -111,9 +111,8 @@ describe("TASK-31 utilisation au toucher", () => {
     expect(keys("header")).toEqual(["livres_titre", "Name", "livres_pages"]);
     tap(row("livres_pages").querySelector(".flat-mind-layout-up")!);
     expect(keys("header")).toEqual(["livres_titre", "livres_pages", "Name"]);
-    const select = row("livres_lien").querySelector<HTMLSelectElement>(".flat-mind-layout-move")!;
-    select.value = "footer";
-    select.dispatchEvent(new Event("change"));
+    tap(row("livres_lien").querySelector(".flat-mind-layout-label")!);
+    (Menu as any).last.items.find((i: any) => i.title === "Déplacer vers Pied de note").handler();
     expect(keys("footer")).toEqual(["livres_lien"]);
     [...m.contentEl.querySelectorAll("button")].find((b) => b.textContent === "Enregistrer")!.click();
     await settle();

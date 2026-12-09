@@ -101,7 +101,6 @@
 .flat-mind-layout-row .flat-mind-drag-handle { opacity: 1; }
 .flat-mind-layout-row .flat-mind-layout-label { flex: 1 1 auto; }
 .flat-mind-layout-format { font-size: var(--font-ui-smaller); padding: 0 var(--size-4-2); height: auto; }
-.flat-mind-layout-move { font-size: var(--font-ui-smaller); max-width: 8em; }
 .flat-mind-layout-drop { padding: var(--size-4-2); text-align: center; }
 .flat-mind-reason { margin: 0 0 var(--size-4-2) 0; }
 
@@ -231,3 +230,13 @@ body.is-mobile .flat-mind-prop .clickable-icon { padding: var(--size-4-1); }
 
 /* Dates reliées au journal (TASK-50) */
 .flat-mind-date-create { display: inline-flex; vertical-align: middle; --icon-size: var(--icon-xs); }
+
+/* En-tête de note : une ligne par propriété (TASK-53) ; le pied garde ses rangées */
+.flat-mind-layout.is-header { flex-direction: column; flex-wrap: nowrap; }
+.flat-mind-layout.is-header > .flat-mind-layout-item { width: 100%; }
+.flat-mind-layout.is-header > .flat-mind-layout-item > .flat-mind-layout-label { flex: 0 0 auto; max-width: 40%; white-space: normal; overflow-wrap: anywhere; }
+.flat-mind-layout.is-header > .flat-mind-layout-item.is-list > .flat-mind-layout-label { max-width: none; }
+.flat-mind-layout.is-header .flat-mind-layout-value { flex: 1 1 auto; overflow-wrap: anywhere; }
+/* Modale de disposition : le nom de l'élément ouvre ses actions */
+.flat-mind-layout-row .flat-mind-layout-label { cursor: pointer; border-radius: var(--radius-s); }
+.flat-mind-layout-row .flat-mind-layout-label:hover { color: var(--text-accent); }
