@@ -49,7 +49,15 @@ export class TypesModule extends FeatureModule {
         this.relations.onDelete(file.path);
       }),
     );
-    this.registerEvent(this.app.vault.on("create", () => this.registry.invalidate()));
+    // Les créations du démarrage (indexation du coffre) ne sont pas des notes nouvelles.
+    let ready = false;
+    this.app.workspace.onLayoutReady(() => (ready = true));
+    this.registerEvent(
+      this.app.vault.on("create", (file: TAbstractFile) => {
+        this.registry.invalidate();
+        if (ready && file instanceof TFile && this.notes.inScope(file.path)) this.relations.onCreate(file.path);
+      }),
+    );
 
     // Dossier de l'explorateur de fichiers d'Obsidian : la fiche est créée dans ce dossier.
     this.registerEvent(
