@@ -253,6 +253,7 @@ Le même build fonctionne sur Android et iOS (`isDesktopOnly: false`). Le code n
 - **Panneau des propriétés.** Un tap sur la poignée d'un champ propose **Monter** ou **Descendre**, ce qui réordonne `Fields` comme le glisser-déposer. Sur un écran étroit, chaque libellé passe au-dessus de sa valeur.
 - **Disposition des fiches.** Chaque élément a des boutons **Monter** et **Descendre** dans sa zone. Sa colonne indique sa zone. Toucher son nom (ou Entrée, Espace, clic droit) ouvre ses actions : déplacer vers l'une des deux autres zones, monter, descendre. Après un déplacement, le focus suit l'élément.
 - **Journal.** La barre de la note de période et les commandes **Aujourd'hui**, **Précédent** et **Suivant** suffisent. Ces commandes peuvent être ajoutées à la barre d'outils mobile d'Obsidian.
+- **Pied de note.** Il reste au-dessus de la barre de navigation flottante d'Obsidian mobile : le plugin mesure la hauteur qu'elle recouvre en bas de l'écran (zone de sécurité comprise) et la réserve sous le pied, même sur une fiche trop courte pour défiler.
 
 Installation sur l'appareil : copier `main.js`, `manifest.json` et `styles.css` dans `<coffre>/.obsidian/plugins/flat-mind/`. Avec Obsidian Sync, activer la synchronisation des modules complémentaires installés suffit. Le frontmatter et les réglages (`data.json`) ont le même format partout.
 

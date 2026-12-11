@@ -25,6 +25,8 @@
 /* Bandeaux au-dessus et en dessous du corps de la note */
 .flat-mind-decorations.is-top { margin: 0 0 var(--size-4-3) 0; }
 .flat-mind-decorations.is-bottom { margin: var(--size-4-4) 0 var(--size-4-3) 0; }
+/* Mobile : le pied reste au-dessus de la barre de navigation flottante (TASK-56) */
+body.is-mobile .flat-mind-decorations.is-bottom { margin-bottom: calc(var(--flat-mind-bottom-inset, env(safe-area-inset-bottom, 0px)) + var(--size-4-3)); }
 .flat-mind-decorations.is-empty { display: none; }
 .flat-mind-decoration + .flat-mind-decoration { margin-top: var(--size-4-2); }
 /* Disposition du type dans la note : en-tête et pied */

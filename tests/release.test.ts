@@ -16,6 +16,8 @@ const git = (args: string[]) => {
   }
 };
 const head = git(["rev-parse", "HEAD"])!;
+/** Dépôt sans ses tags réels : une release déjà publiée ne doit pas changer le résultat des tests. */
+const untagged = (args: string[]) => (args.some((a) => a.startsWith("refs/tags/")) ? null : git(args));
 
 /** Build simulé de la révision HEAD : manifeste de la révision, empreintes cohérentes. */
 function fakeBuild(change?: (dir: string) => void): string {
@@ -43,23 +45,23 @@ function notesDir(text: string): string {
 
 describe("TASK-48 préparation de la release", () => {
   it("un build cohérent passe ; des notes « À COMPLÉTER » bloquent, sauf en brouillon ; des notes absentes bloquent", () => {
-    expect(checkRelease(fakeBuild(), notesDir("# Notes\n- Android : vérifié\n"), git)).toEqual([]);
+    expect(checkRelease(fakeBuild(), notesDir("# Notes\n- Android : vérifié\n"), untagged)).toEqual([]);
     const draftNotes = notesDir("<!-- les lignes « À COMPLÉTER » -->\n- Android : À COMPLÉTER\n- iOS : À COMPLÉTER\n");
-    expect(checkRelease(fakeBuild(), draftNotes, git)).toEqual(["Notes de version incomplètes (2 ligne(s) « À COMPLÉTER »)."]);
-    expect(checkRelease(fakeBuild(), draftNotes, git, { draft: true })).toEqual([]);
-    expect(checkRelease(fakeBuild(), mkdtempSync(join(tmpdir(), "flat-mind-notes-")), git, { draft: true })[0]).toMatch(/^Notes de version absentes/);
+    expect(checkRelease(fakeBuild(), draftNotes, untagged)).toEqual(["Notes de version incomplètes (2 ligne(s) « À COMPLÉTER »)."]);
+    expect(checkRelease(fakeBuild(), draftNotes, untagged, { draft: true })).toEqual([]);
+    expect(checkRelease(fakeBuild(), mkdtempSync(join(tmpdir(), "flat-mind-notes-")), untagged, { draft: true })[0]).toMatch(/^Notes de version absentes/);
   });
 
   it("refuse un fichier modifié après le build, un manifeste différent de la révision, un tag posé ailleurs", () => {
     const tampered = fakeBuild((d) => writeFileSync(join(d, "main.js"), "// modifié\n"));
-    expect(checkRelease(tampered, repo, git, { draft: true })).toEqual(["main.js ne correspond plus à l'empreinte de BUILD.json."]);
+    expect(checkRelease(tampered, repo, untagged, { draft: true })).toEqual(["main.js ne correspond plus à l'empreinte de BUILD.json."]);
 
     const otherManifest = fakeBuild((d) => {
       const m = JSON.parse(readFileSync(join(d, "manifest.json"), "utf8"));
       m.description = "autre";
       writeFileSync(join(d, "manifest.json"), JSON.stringify(m));
     });
-    expect(checkRelease(otherManifest, repo, git, { draft: true })).toContain("manifest.json du build ≠ manifest.json de la révision.");
+    expect(checkRelease(otherManifest, repo, untagged, { draft: true })).toContain("manifest.json du build ≠ manifest.json de la révision.");
 
     const elsewhere = (args: string[]) => (args[0] === "rev-parse" ? "0123456789abcdef0123456789abcdef01234567" : git(args));
     expect(checkRelease(fakeBuild(), repo, elsewhere, { draft: true })).toEqual([expect.stringMatching(/^Le tag \S+ existe déjà sur 0123456789ab/)]);
@@ -67,6 +69,6 @@ describe("TASK-48 préparation de la release", () => {
 
   it("refuse un build sans BUILD.json", () => {
     const dir = mkdtempSync(join(tmpdir(), "flat-mind-release-test-"));
-    expect(checkRelease(dir, repo, git)[0]).toMatch(/BUILD.json absent/);
+    expect(checkRelease(dir, repo, untagged)[0]).toMatch(/BUILD.json absent/);
   });
 });

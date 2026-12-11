@@ -26,6 +26,9 @@ interface Host {
  * n'est écrit dans les fichiers : les bandeaux sont recalculés à l'affichage. Un bandeau qui
  * contient la saisie en cours attend qu'elle le quitte pour être redessiné.
  */
+/** Variable CSS : hauteur recouverte par la barre de navigation mobile. */
+export const BOTTOM_INSET_VAR = "--flat-mind-bottom-inset";
+
 export class DecorationService extends Component {
   private providers = new Map<string, DecorationProvider>();
   private refreshSoon = debounce(() => this.refreshAll(), 150, true);
@@ -39,13 +42,20 @@ export class DecorationService extends Component {
     super();
   }
 
+  /** Service chargé : un rafraîchissement différé qui arrive après le déchargement ne fait rien. */
+  private alive = false;
+
   override onload(): void {
+    this.alive = true;
     const ws = this.plugin.app.workspace;
     this.registerEvent(ws.on("file-open", () => this.refreshSoon()));
     this.registerEvent(ws.on("layout-change", () => this.refreshSoon()));
     this.registerEvent(ws.on("active-leaf-change", () => this.refreshSoon()));
     this.registerEvent(this.plugin.app.metadataCache.on("changed", () => this.refreshSoon()));
     this.registerEvent(this.plugin.app.vault.on("rename", () => this.refreshSoon()));
+    // Barre de navigation mobile (flottante sur iOS et Android) : réserver sa hauteur sous le pied.
+    this.registerDomEvent(window, "resize", () => this.updateBottomInset());
+    this.registerEvent(ws.on("layout-change", () => this.updateBottomInset()));
     this.registerDomEvent(document, "focusout", () => {
       window.setTimeout(() => {
         if (this.deferred && !editingWithin(document.activeElement?.closest<HTMLElement>(`.${CONTAINER_CLASS}`))) this.refreshSoon();
@@ -54,6 +64,9 @@ export class DecorationService extends Component {
   }
 
   override onunload(): void {
+    this.alive = false;
+    this.refreshSoon.cancel();
+    document.body?.style?.removeProperty(BOTTOM_INSET_VAR);
     document.querySelectorAll(`.${CONTAINER_CLASS}`).forEach((el) => el.remove());
   }
 
@@ -72,7 +85,24 @@ export class DecorationService extends Component {
     this.refreshSoon();
   }
 
+  /**
+   * Hauteur que la barre de navigation mobile recouvre en bas de l'écran, zone de sécurité
+   * comprise, posée en variable CSS sur le corps du document. Mesurée depuis `offsetTop`, qui
+   * ignore la translation de la barre quand elle se masque au défilement : l'espace reste réservé
+   * pour son retour. Sans barre (ordinateur, ancienne interface), la variable est retirée.
+   */
+  updateBottomInset(): void {
+    const style = document.body?.style;
+    if (!this.alive || !style || typeof document.querySelector !== "function") return;
+    const bar = document.querySelector<HTMLElement>(".mobile-navbar");
+    const inset = bar && bar.offsetHeight > 0 ? Math.max(0, Math.round(window.innerHeight - bar.offsetTop)) : 0;
+    if (inset > 0) style.setProperty(BOTTOM_INSET_VAR, `${inset}px`);
+    else style.removeProperty(BOTTOM_INSET_VAR);
+  }
+
   refreshAll(): void {
+    if (!this.alive) return;
+    this.updateBottomInset();
     this.deferred = false;
     perf.time("Bandeaux : rafraîchissement de tous les volets (calcul)", () =>
       this.plugin.app.workspace.iterateAllLeaves((leaf) => {
