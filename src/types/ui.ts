@@ -27,6 +27,12 @@ export class CreateNoteModal extends Modal {
   private typePath: string | null = null;
   private typeTouched = false;
   private parents: TFile[];
+  /**
+   * Parent par défaut : le type choisi (contexte ou choix manuel), tant que l'utilisateur n'a pas
+   * touché aux parents et que le contexte n'en fournit pas. Changer de type le remplace.
+   */
+  private defaultParent: TFile | null = null;
+  private parentsTouched: boolean;
   private reasonEl!: HTMLElement;
   private warningEl!: HTMLElement;
   private typeSelect!: HTMLSelectElement;
@@ -43,12 +49,23 @@ export class CreateNoteModal extends Modal {
     this.openAfter = init.open ?? true;
     this.onCreated = init.onCreated ?? null;
     this.parents = [...(init.parents ?? [])];
+    this.parentsTouched = this.parents.length > 0;
     this.name = init.name ?? "";
     // Type imposé par le contexte (onglet des types) : la suggestion d'après les parents ne s'applique pas.
     if (init.type) {
       this.typePath = init.type.path;
       this.typeTouched = true;
+      this.applyDefaultParent();
     }
+  }
+
+  /** Le type choisi devient le parent par défaut, sauf parents fournis ou modifiés à la main. */
+  private applyDefaultParent(): void {
+    if (this.parentsTouched) return;
+    const type = this.typePath ? this.module.notes.fileByPath(this.typePath) : null;
+    this.parents = this.parents.filter((p) => p !== this.defaultParent);
+    this.defaultParent = type && !this.parents.includes(type) ? type : null;
+    if (this.defaultParent) this.parents.unshift(this.defaultParent);
   }
 
   override onOpen(): void {
@@ -70,6 +87,8 @@ export class CreateNoteModal extends Modal {
         this.typePath = v || null;
         this.typeTouched = true;
         this.reasonEl.setText(this.typePath ? "choisi manuellement" : "");
+        this.applyDefaultParent();
+        this.refreshParents();
         this.refreshWarning();
       });
     });
@@ -88,6 +107,7 @@ export class CreateNoteModal extends Modal {
           this.module.notes.markdownFiles().filter((f) => !this.parents.includes(f)),
         );
         if (chosen) {
+          this.parentsTouched = true;
           this.parents.push(chosen);
           this.refreshParents();
         }
@@ -110,6 +130,7 @@ export class CreateNoteModal extends Modal {
       const chip = this.parentsEl.createSpan({ cls: "flat-mind-chip", text: this.module.notes.displayName(p) });
       const x = activatable(chip.createSpan({ cls: "flat-mind-chip-remove", text: "×", attr: { "aria-label": `Retirer ${this.module.notes.displayName(p)}` } }), "button");
       x.addEventListener("click", () => {
+        this.parentsTouched = true;
         this.parents = this.parents.filter((q) => q !== p);
         this.refreshParents();
       });
