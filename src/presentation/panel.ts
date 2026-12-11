@@ -1,5 +1,5 @@
 import { systemLabel } from "../core/i18n";
-import { activatable } from "../ui/a11y";
+import { activatable, editingWithin, rememberFocus } from "../ui/a11y";
 import { ItemView, Menu, Notice, TFile, WorkspaceLeaf, debounce, setIcon } from "obsidian";
 import { toList } from "../core/links";
 import { CREATED_KEY, MODIFIED_KEY } from "../timestamps/history";
@@ -81,7 +81,7 @@ export class PropertiesView extends ItemView {
     );
     this.registerDomEvent(this.contentEl, "focusout", () => {
       window.setTimeout(() => {
-        if (this.dirty && !this.contentEl.contains(document.activeElement)) this.render();
+        if (this.dirty && !editingWithin(this.contentEl)) this.render();
       }, 50);
     });
     this.follow();
@@ -97,9 +97,9 @@ export class PropertiesView extends ItemView {
     }
   }
 
-  /** Ne pas redessiner pendant une saisie : attendre la sortie du panneau. */
+  /** Ne pas redessiner pendant une saisie : attendre la sortie du champ. */
   private requestRender(): void {
-    if (this.contentEl.contains(document.activeElement)) {
+    if (editingWithin(this.contentEl)) {
       this.dirty = true;
       return;
     }
@@ -113,6 +113,15 @@ export class PropertiesView extends ItemView {
   }
 
   render(): void {
+    const restoreFocus = rememberFocus(this.contentEl);
+    try {
+      this.draw();
+    } finally {
+      restoreFocus();
+    }
+  }
+
+  private draw(): void {
     this.dirty = false;
     const el = this.contentEl;
     el.empty();

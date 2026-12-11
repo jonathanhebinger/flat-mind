@@ -1,3 +1,4 @@
+import { editingWithin, rememberFocus } from "../ui/a11y";
 import { perf } from "./perf";
 import { Component, MarkdownView, TFile, debounce } from "obsidian";
 import type FlatMindPlugin from "../main";
@@ -47,7 +48,7 @@ export class DecorationService extends Component {
     this.registerEvent(this.plugin.app.vault.on("rename", () => this.refreshSoon()));
     this.registerDomEvent(document, "focusout", () => {
       window.setTimeout(() => {
-        if (this.deferred && !document.activeElement?.closest(`.${CONTAINER_CLASS}`)) this.refreshSoon();
+        if (this.deferred && !editingWithin(document.activeElement?.closest<HTMLElement>(`.${CONTAINER_CLASS}`))) this.refreshSoon();
       }, 50);
     });
   }
@@ -91,10 +92,11 @@ export class DecorationService extends Component {
         container?.remove();
         continue;
       }
-      if (container?.contains(document.activeElement)) {
+      if (editingWithin(container)) {
         this.deferred = true;
         continue;
       }
+      const restoreFocus = container ? rememberFocus(container) : () => {};
       if (!container) {
         container = createDiv({ cls: `${CONTAINER_CLASS} is-${position}` });
         host.parent.insertBefore(container, host.before);
@@ -111,6 +113,7 @@ export class DecorationService extends Component {
         if (!section.hasChildNodes()) section.remove();
       }
       container.toggleClass("is-empty", !container.hasChildNodes());
+      restoreFocus();
     }
   }
 

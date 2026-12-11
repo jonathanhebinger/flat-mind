@@ -21,3 +21,37 @@ export function activatable<T extends HTMLElement>(el: T, role: "button" | "link
   });
   return el;
 }
+
+/** Champs où le focus ne signifie pas une saisie : les redessiner ne fait rien perdre. */
+const NON_TEXT_INPUTS = new Set(["button", "checkbox", "radio", "submit", "reset", "range", "color", "file", "image"]);
+
+/**
+ * Une saisie est en cours dans `container` : champ de texte, liste déroulante ou zone éditable
+ * sous le focus. Un bouton, un lien ou une puce sous le focus ne compte pas : sur mobile, ils le
+ * gardent après un toucher, et Obsidian le leur rend à la fermeture d'une fenêtre de choix. Les
+ * compter laisserait le panneau ou les bandeaux figés jusqu'au prochain changement de focus.
+ */
+export function editingWithin(container: HTMLElement | null | undefined): boolean {
+  const a = document.activeElement as HTMLElement | null;
+  if (!a || !container || !container.contains(a)) return false;
+  if (a.isContentEditable || a.getAttribute("contenteditable") === "true") return true;
+  if (a.tagName === "TEXTAREA" || a.tagName === "SELECT") return true;
+  if (a.tagName === "INPUT") return !NON_TEXT_INPUTS.has(((a as HTMLInputElement).type || "text").toLowerCase());
+  return false;
+}
+
+/**
+ * Retient le contrôle sous le focus dans `container` avant qu'il soit redessiné ; la fonction
+ * renvoyée remet le focus sur son équivalent (même balise et même nom accessible, ou même texte).
+ */
+export function rememberFocus(container: HTMLElement): () => void {
+  const a = document.activeElement as HTMLElement | null;
+  if (!a || !container.contains(a) || a === container) return () => {};
+  const tag = a.tagName;
+  const label = a.getAttribute("aria-label");
+  const text = a.textContent;
+  return () => {
+    const match = [...container.querySelectorAll<HTMLElement>(tag)].find((el) => (label ? el.getAttribute("aria-label") === label : el.textContent === text));
+    match?.focus({ preventScroll: true });
+  };
+}
